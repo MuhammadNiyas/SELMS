@@ -30,6 +30,10 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // Code shrinking (R8) strips classes the QR scanner (mobile_scanner)
+            // needs, so the camera failed to start in the release app.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

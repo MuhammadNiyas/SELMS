@@ -1,7 +1,6 @@
 // Basic smoke test — confirms SelmsApp builds and the login screen renders
 // its core elements (SELMS wordmark, role tabs, sign-in button).
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:selms/main.dart';

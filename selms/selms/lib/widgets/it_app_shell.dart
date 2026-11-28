@@ -8,7 +8,8 @@
 import 'package:flutter/material.dart';
 import '../services/api_client.dart';
 import '../theme/selms_colors.dart';
-import 'app_shell.dart' show SelmsSession;
+import '../utils/device.dart';
+import 'app_shell.dart' show SelmsSession, NotificationBell;
 import 'chat_panel.dart';
 import 'tab_badges.dart';
 import '../screens/selms_login_screen.dart';
@@ -103,7 +104,245 @@ class _ItAppShellState extends State<ItAppShell> {
       apiBaseUrl: widget.apiBaseUrl,
       token: widget.itToken,
       role: 'it',
-      child: _buildShell(context),
+      child: selmsOnPhone ? _buildPhoneShell(context) : _buildShell(context),
+    );
+  }
+
+  // ------------------------------------------------------------ phone layout
+  //
+  // Same pages as the laptop, laid out like the employee app: a header (SELMS,
+  // the bell, the account menu), a row of tabs with their red counts, and the
+  // assistant behind a floating button.
+
+  void _openPhoneChat() {
+    if (_chatOpen) return;
+    setState(() => _chatOpen = true);
+    final api = ApiClient(baseUrl: widget.apiBaseUrl, hrToken: widget.itToken);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.fromLTRB(12, 24, 12, 24),
+        backgroundColor: Colors.white,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Column(
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  icon: const Icon(Icons.close, size: 20, color: SelmsColors.textSecondary),
+                ),
+              ),
+              Expanded(
+                child: ChatPanel(
+                  title: 'SELMS IT Assistant',
+                  hint: "Hi! I'm your SELMS IT Assistant. Ask me about equipment, warranties, parcels or company documents.",
+                  suggestions: const ['which laptops are free?', 'warranties ending soon', 'IT policy'],
+                  onSend: api.itChat,
+                  documentUrl: api.documentDownloadUrl,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ).then((_) {
+      if (mounted) setState(() => _chatOpen = false);
+    });
+  }
+
+  void _logout() {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => SelmsLoginScreen(apiBaseUrl: widget.apiBaseUrl)),
+      (route) => false,
+    );
+  }
+
+  Widget _buildPhoneShell(BuildContext context) {
+    return Scaffold(
+      backgroundColor: SelmsColors.accentBg,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Stack(
+              children: [
+                Column(
+                  children: [
+                    Container(
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        border: Border(bottom: BorderSide(color: SelmsColors.border)),
+                      ),
+                      child: Column(children: [_phoneHeader(), _phoneTabs(context)]),
+                    ),
+                    Expanded(child: widget.child),
+                  ],
+                ),
+                Positioned(
+                  right: 14,
+                  bottom: 14,
+                  child: Material(
+                    color: SelmsColors.ink,
+                    shape: const CircleBorder(),
+                    elevation: 6,
+                    shadowColor: Colors.black38,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _openPhoneChat,
+                      child: const SizedBox(
+                        width: 52,
+                        height: 52,
+                        child: Icon(Icons.smart_toy_outlined, size: 22, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _phoneHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 10, 8, 6),
+      child: Row(
+        children: [
+          const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('SELMS',
+                  style: TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: SelmsColors.textPrimary)),
+              Text('IT portal', style: TextStyle(fontSize: 10.5, color: SelmsColors.textMuted)),
+            ],
+          ),
+          const Spacer(),
+          const NotificationBell(),
+          const SizedBox(width: 4),
+          PopupMenuButton<String>(
+            tooltip: 'Account',
+            offset: const Offset(0, 44),
+            color: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            onSelected: (v) {
+              if (v == 'logout') _logout();
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem<String>(
+                enabled: false,
+                child: Text('IT Staff',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: SelmsColors.textPrimary)),
+              ),
+              PopupMenuDivider(),
+              PopupMenuItem<String>(
+                value: 'logout',
+                child: Row(children: [
+                  Icon(Icons.logout, size: 18, color: SelmsColors.rose),
+                  SizedBox(width: 10),
+                  Text('Log out', style: TextStyle(fontSize: 13, color: SelmsColors.rose)),
+                ]),
+              ),
+            ],
+            child: const Padding(
+              padding: EdgeInsets.all(6),
+              child: CircleAvatar(
+                radius: 17,
+                backgroundColor: SelmsColors.ink,
+                child: Icon(Icons.build_rounded, size: 16, color: Colors.white),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _phoneTabs(BuildContext context) {
+    void go(ItRoute route, Widget Function() page) {
+      if (widget.activeRoute == route) return;
+      Navigator.of(context).pushReplacement(PageRouteBuilder(
+        pageBuilder: (_, _, _) => page(),
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+      ));
+    }
+
+    final base = widget.apiBaseUrl;
+    final token = widget.itToken;
+    Widget tab(ItRoute route, IconData icon, String label, Widget Function() page, {List<String>? badgeTypes}) {
+      final active = widget.activeRoute == route;
+      final color = active ? Colors.white : SelmsColors.textSecondary;
+      return Expanded(
+        child: InkWell(
+          onTap: () => go(route, page),
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            height: 50,
+            margin: const EdgeInsets.symmetric(horizontal: 1),
+            decoration: BoxDecoration(
+              color: active ? SelmsColors.ink : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(icon, size: 20, color: color),
+                    if (badgeTypes != null)
+                      Positioned(top: -6, right: -12, child: TabBadge(types: badgeTypes)),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label,
+                        maxLines: 1,
+                        style: TextStyle(
+                            fontSize: 11, fontWeight: active ? FontWeight.w600 : FontWeight.w500, color: color)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+      child: Row(
+        children: [
+          tab(ItRoute.dashboard, Icons.home_outlined, 'Home',
+              () => ItDashboardScreen(apiBaseUrl: base, itToken: token)),
+          tab(ItRoute.scan, Icons.qr_code_scanner, 'Scan', () => ItScanScreen(apiBaseUrl: base, itToken: token)),
+          tab(ItRoute.requests, Icons.assignment_outlined, 'Requests',
+              () => ItRequestsScreen(apiBaseUrl: base, itToken: token),
+              badgeTypes: itRequestsTypes),
+          tab(ItRoute.products, Icons.inventory_2_outlined, 'Products',
+              () => ItProductsScreen(apiBaseUrl: base, itToken: token)),
+          tab(ItRoute.shipments, Icons.local_shipping_outlined, 'Shipments',
+              () => ItShipmentsScreen(apiBaseUrl: base, itToken: token),
+              badgeTypes: itShipmentsTypes),
+          tab(ItRoute.schedule, Icons.calendar_month_outlined, 'Schedule',
+              () => ItScheduleScreen(apiBaseUrl: base, itToken: token)),
+          tab(ItRoute.messages, Icons.chat_bubble_outline, 'Messages',
+              () => ItMessagesScreen(apiBaseUrl: base, itToken: token),
+              badgeTypes: itMessagesTypes),
+        ],
+      ),
     );
   }
 

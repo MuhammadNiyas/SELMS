@@ -2,7 +2,6 @@
 
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import '../models/equipment.dart';
 import '../services/api_client.dart';
 import '../theme/selms_colors.dart';
 import '../widgets/form_fields.dart';

@@ -20,7 +20,8 @@ String _defaultApiBaseUrl() {
     final host = Uri.base.host;
     return 'http://${host.isEmpty ? 'localhost' : host}:5000';
   }
-  if (Platform.isAndroid) return 'http://10.0.2.2:5000';
+  // Android phone app: the address is typed in the login screen's Server box.
+  if (Platform.isAndroid) return '';
   return 'http://localhost:5000';
 }
 

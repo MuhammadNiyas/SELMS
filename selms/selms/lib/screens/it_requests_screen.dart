@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_client.dart';
 import '../theme/selms_colors.dart';
+import '../utils/device.dart';
 import '../widgets/app_shell.dart' show TopBarActions;
 import '../widgets/it_app_shell.dart';
 import 'it_requests_view.dart';
@@ -31,7 +32,9 @@ class _ItRequestsScreenState extends State<ItRequestsScreen> {
       itToken: widget.itToken,
       activeRoute: ItRoute.requests,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+        padding: selmsOnPhone
+            ? const EdgeInsets.fromLTRB(14, 14, 14, 0)
+            : const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

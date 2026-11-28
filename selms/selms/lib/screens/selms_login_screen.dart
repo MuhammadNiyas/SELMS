@@ -11,7 +11,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../theme/selms_colors.dart';
+import '../utils/device.dart';
 import 'dashboard_screen.dart';
 import 'it_dashboard_screen.dart';
 import 'employee_forgot_password_screen.dart';
@@ -22,28 +24,28 @@ enum SelmsRole { hr, it, employee }
 
 extension SelmsRoleX on SelmsRole {
   String get label => switch (this) {
-        SelmsRole.hr => 'HR Staff',
-        SelmsRole.it => 'IT Staff',
-        SelmsRole.employee => 'Employee',
-      };
+    SelmsRole.hr => 'HR Staff',
+    SelmsRole.it => 'IT Staff',
+    SelmsRole.employee => 'Employee',
+  };
 
   String get hint => switch (this) {
-        SelmsRole.hr => 'Manage employees, onboarding & offboarding',
-        SelmsRole.it => 'Equipment, QR tracking & provisioning',
-        SelmsRole.employee => 'Checklist, documents & chat',
-      };
+    SelmsRole.hr => 'Manage employees, onboarding & offboarding',
+    SelmsRole.it => 'Equipment, QR tracking & provisioning',
+    SelmsRole.employee => 'Checklist, documents & chat',
+  };
 
   String get apiValue => switch (this) {
-        SelmsRole.hr => 'hr',
-        SelmsRole.it => 'it',
-        SelmsRole.employee => 'employee',
-      };
+    SelmsRole.hr => 'hr',
+    SelmsRole.it => 'it',
+    SelmsRole.employee => 'employee',
+  };
 
   IconData get icon => switch (this) {
-        SelmsRole.hr => Icons.apartment_rounded,
-        SelmsRole.it => Icons.build_rounded,
-        SelmsRole.employee => Icons.person_rounded,
-      };
+    SelmsRole.hr => Icons.apartment_rounded,
+    SelmsRole.it => Icons.build_rounded,
+    SelmsRole.employee => Icons.person_rounded,
+  };
 }
 
 class SelmsLoginScreen extends StatefulWidget {
@@ -56,8 +58,25 @@ class SelmsLoginScreen extends StatefulWidget {
   State<SelmsLoginScreen> createState() => _SelmsLoginScreenState();
 }
 
+/// Running as the installed Android app (not in a browser).
+final bool _phoneApp = selmsPhoneApp;
+
+/// On a phone or tablet: the SELMS app, or a phone browser. HR signs in on a
+/// laptop only; employees and IT can use a phone.
+final bool _onPhone = selmsOnPhone;
+
+const _serverKey = 'selms_server';
+
+/// The laptop address the phone app uses until another one is saved.
+/// Change it by long-pressing the title on the login screen.
+const _defaultServer = String.fromEnvironment(
+  'SELMS_SERVER',
+  defaultValue: '192.168.0.175',
+);
+
 class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
   SelmsRole _role = SelmsRole.hr;
+  final _serverCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _obscure = true;
@@ -65,7 +84,36 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    if (_phoneApp) {
+      _serverCtrl.text = widget.apiBaseUrl.isEmpty
+          ? _defaultServer
+          : widget.apiBaseUrl;
+      SharedPreferences.getInstance().then((prefs) {
+        final saved = prefs.getString(_serverKey);
+        if (saved != null && mounted) setState(() => _serverCtrl.text = saved);
+      });
+    }
+  }
+
+  /// The backend address. In the phone app "192.168.0.175" becomes
+  /// "http://192.168.0.175:5000".
+  String get _base {
+    if (!_phoneApp) return widget.apiBaseUrl;
+    var text = _serverCtrl.text.trim();
+    if (text.isEmpty) text = _defaultServer;
+    if (!text.contains('://')) text = 'http://$text';
+    final uri = Uri.tryParse(text);
+    if (uri == null || uri.host.isEmpty) return text;
+    if (uri.hasPort) return '${uri.scheme}://${uri.host}:${uri.port}';
+    if (uri.scheme == 'https') return 'https://${uri.host}'; // ngrok link
+    return 'http://${uri.host}:5000';
+  }
+
+  @override
   void dispose() {
+    _serverCtrl.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
@@ -74,7 +122,16 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
   Future<void> _submit() async {
     final email = _emailCtrl.text.trim();
     final password = _passwordCtrl.text;
+    final base = _base;
 
+    // Employees and IT can use the phone; HR works on the laptop.
+    if (_onPhone && _role == SelmsRole.hr) {
+      setState(
+        () => _error =
+            '${_role.label} please sign in on a laptop through the SELMS website.',
+      );
+      return;
+    }
     if (email.isEmpty || password.isEmpty) {
       setState(() => _error = 'Enter your email and password to continue.');
       return;
@@ -87,8 +144,11 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
 
     try {
       final res = await http.post(
-        Uri.parse('${widget.apiBaseUrl}/api/auth/login'),
-        headers: {'Content-Type': 'application/json'},
+        Uri.parse('$base/api/auth/login'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (_onPhone) 'X-SELMS-Device': 'phone',
+        },
         body: jsonEncode({
           'role': _role.apiValue,
           'email': email,
@@ -99,25 +159,24 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final token = data['token'] as String;
+        if (_phoneApp) {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_serverKey, base);
+        }
         // TODO: persist token (flutter_secure_storage / shared_preferences)
         if (!mounted) return;
 
         if (_role == SelmsRole.hr) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
-              builder: (_) => DashboardScreen(
-                apiBaseUrl: widget.apiBaseUrl,
-                hrToken: token,
-              ),
+              builder: (_) => DashboardScreen(apiBaseUrl: base, hrToken: token),
             ),
           );
         } else if (_role == SelmsRole.it) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
-              builder: (_) => ItDashboardScreen(
-                apiBaseUrl: widget.apiBaseUrl,
-                itToken: token,
-              ),
+              builder: (_) =>
+                  ItDashboardScreen(apiBaseUrl: base, itToken: token),
             ),
           );
         } else if (data['must_change_password'] == true) {
@@ -125,7 +184,7 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
               builder: (_) => EmployeeSetPasswordScreen(
-                apiBaseUrl: widget.apiBaseUrl,
+                apiBaseUrl: base,
                 employeeToken: token,
                 temporaryPassword: password,
                 fullName: data['full_name'] as String?,
@@ -135,19 +194,21 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
         } else {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
-              builder: (_) => EmployeeHomeScreen(
-                apiBaseUrl: widget.apiBaseUrl,
-                employeeToken: token,
-              ),
+              builder: (_) =>
+                  EmployeeHomeScreen(apiBaseUrl: base, employeeToken: token),
             ),
           );
         }
       } else {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
-        setState(() => _error = data['message'] ?? 'Invalid email, password, or role.');
+        setState(
+          () => _error = data['message'] ?? 'Invalid email, password, or role.',
+        );
       }
     } catch (e) {
-      setState(() => _error = 'Could not reach the server. Check your connection.');
+      setState(
+        () => _error = 'Could not reach the server. Check your connection.',
+      );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -163,15 +224,18 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
             // ---- title, centred at the top ----
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 56, 24, 0),
-              child: const Text(
-                'SMART EMPLOYEE LIFECYCLE MANAGEMENT SYSTEM',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 24,
-                  height: 1.3,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.2,
-                  color: SelmsColors.textPrimary,
+              child: GestureDetector(
+                onLongPress: _phoneApp ? _changeServer : null,
+                child: const Text(
+                  'SMART EMPLOYEE LIFECYCLE MANAGEMENT SYSTEM',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 24,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.2,
+                    color: SelmsColors.textPrimary,
+                  ),
                 ),
               ),
             ),
@@ -179,7 +243,10 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
             Expanded(
               child: Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 28,
+                  ),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 420),
                     child: Column(
@@ -212,15 +279,56 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
     );
   }
 
+  Future<void> _changeServer() async {
+    final ctrl = TextEditingController(text: _serverCtrl.text);
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Server address'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          autocorrect: false,
+          keyboardType: TextInputType.url,
+          decoration: _fieldDecoration(_defaultServer),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (saved == null || saved.trim().isEmpty || !mounted) return;
+    setState(() => _serverCtrl.text = saved.trim());
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_serverKey, _base);
+  }
+
   Widget _signInForm() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Sign in',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: SelmsColors.textPrimary)),
+        const Text(
+          'Sign in',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: SelmsColors.textPrimary,
+          ),
+        ),
         const SizedBox(height: 4),
-        const Text('Choose your role, then enter your credentials.',
-            style: TextStyle(fontSize: 12.5, color: SelmsColors.textSecondary)),
+        const Text(
+          'Choose your role, then enter your credentials.',
+          style: TextStyle(fontSize: 12.5, color: SelmsColors.textSecondary),
+        ),
         const SizedBox(height: 20),
         Row(
           children: SelmsRole.values.map((r) {
@@ -243,8 +351,13 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
                     ),
                     child: Column(
                       children: [
-                        Icon(r.icon,
-                            size: 18, color: active ? SelmsColors.ink : SelmsColors.textMuted),
+                        Icon(
+                          r.icon,
+                          size: 18,
+                          color: active
+                              ? SelmsColors.ink
+                              : SelmsColors.textMuted,
+                        ),
                         const SizedBox(height: 6),
                         Text(
                           r.label,
@@ -252,7 +365,9 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
-                            color: active ? SelmsColors.ink : SelmsColors.textSecondary,
+                            color: active
+                                ? SelmsColors.ink
+                                : SelmsColors.textSecondary,
                           ),
                         ),
                       ],
@@ -264,9 +379,14 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
           }).toList(),
         ),
         const SizedBox(height: 22),
-        const Text('Work email',
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600, color: SelmsColors.textSecondary)),
+        const Text(
+          'Work email',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: SelmsColors.textSecondary,
+          ),
+        ),
         const SizedBox(height: 6),
         TextField(
           controller: _emailCtrl,
@@ -275,9 +395,14 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
           decoration: _fieldDecoration('you@company.my'),
         ),
         const SizedBox(height: 16),
-        const Text('Password',
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600, color: SelmsColors.textSecondary)),
+        const Text(
+          'Password',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: SelmsColors.textSecondary,
+          ),
+        ),
         const SizedBox(height: 6),
         TextField(
           controller: _passwordCtrl,
@@ -286,8 +411,13 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
           onSubmitted: (_) => _submitting ? null : _submit(),
           decoration: _fieldDecoration('Enter your password').copyWith(
             suffixIcon: IconButton(
-              icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                  size: 19, color: SelmsColors.textMuted),
+              icon: Icon(
+                _obscure
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+                size: 19,
+                color: SelmsColors.textMuted,
+              ),
               onPressed: () => setState(() => _obscure = !_obscure),
             ),
           ),
@@ -296,13 +426,18 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => EmployeeForgotPasswordScreen(
-                  apiBaseUrl: widget.apiBaseUrl,
-                  initialEmail: _emailCtrl.text.trim(),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => EmployeeForgotPasswordScreen(
+                    apiBaseUrl: _base,
+                    initialEmail: _emailCtrl.text.trim(),
+                  ),
                 ),
-              )),
-              child: const Text('Forgot password?', style: TextStyle(fontSize: 12, color: SelmsColors.ink)),
+              ),
+              child: const Text(
+                'Forgot password?',
+                style: TextStyle(fontSize: 12, color: SelmsColors.ink),
+              ),
             ),
           ),
         if (_error != null) ...[
@@ -315,7 +450,10 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
               border: Border.all(color: SelmsColors.roseBorder),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Text(_error!, style: const TextStyle(fontSize: 12, color: SelmsColors.rose)),
+            child: Text(
+              _error!,
+              style: const TextStyle(fontSize: 12, color: SelmsColors.rose),
+            ),
           ),
         ],
         const SizedBox(height: 22),
@@ -327,17 +465,27 @@ class _SelmsLoginScreenState extends State<SelmsLoginScreen> {
               backgroundColor: SelmsColors.ink,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 15),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               elevation: 0,
             ),
             child: _submitting
                 ? const SizedBox(
                     height: 18,
                     width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
-                : Text('Sign in as ${_role.label}',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                : Text(
+                    'Sign in as ${_role.label}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
           ),
         ),
       ],

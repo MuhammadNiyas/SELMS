@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme/selms_colors.dart';
 import '../services/api_client.dart';
+import '../utils/device.dart';
 import '../screens/selms_login_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/employee_directory_screen.dart';
@@ -450,7 +451,10 @@ class TopBarActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final staffLabel = SelmsSession.maybeOf(context)?.role == 'it' ? 'IT Staff' : 'HR Staff';
+    final isIt = SelmsSession.maybeOf(context)?.role == 'it';
+    // IT on a phone: the bell and account menu sit in the phone header instead.
+    if (isIt && selmsOnPhone) return const SizedBox.shrink();
+    final staffLabel = isIt ? 'IT Staff' : 'HR Staff';
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -656,15 +660,15 @@ class _NotificationBellState extends State<NotificationBell> {
         builder: (context, setDialogState) => Align(
           alignment: Alignment.topRight,
           child: Padding(
-            padding: const EdgeInsets.only(top: 62, right: 24),
+            padding: selmsOnPhone ? const EdgeInsets.only(top: 56, right: 8) : const EdgeInsets.only(top: 62, right: 24),
             child: Material(
               color: Colors.white,
               elevation: 8,
               borderRadius: BorderRadius.circular(14),
               clipBehavior: Clip.antiAlias,
               child: SizedBox(
-                width: 380,
-                height: 480,
+                width: selmsOnPhone ? (MediaQuery.sizeOf(context).width - 16).clamp(0, 380).toDouble() : 380,
+                height: selmsOnPhone ? (MediaQuery.sizeOf(context).height * 0.7).clamp(0, 480).toDouble() : 480,
                 child: Column(
                   children: [
                     Padding(

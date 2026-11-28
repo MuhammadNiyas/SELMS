@@ -487,7 +487,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
             const Divider(height: 1, color: SelmsColors.border),
-            for (final r in rows) _progressRow(r),
+            for (final r in rows.take(_listMax)) _progressRow(r),
           ],
           const SizedBox(height: 6),
           Align(alignment: Alignment.centerRight, child: _link('Open Lifecycle Insights', _openInsights)),
@@ -495,6 +495,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
+
+  /// The dashboard shows only the first few of each list so the page stays
+  /// short; the card's link opens the full page.
+  static const _listMax = 3;
 
   static const _headStyle =
       TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: SelmsColors.textMuted);
@@ -615,7 +619,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             )
           : Column(
               children: [
-                for (final a in actions)
+                for (final a in actions.take(_listMax))
                   InkWell(
                     onTap: a['process'] == 'onboarding' ? _openOnboarding : _openOffboarding,
                     borderRadius: BorderRadius.circular(8),
@@ -681,7 +685,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             )
           : Column(
               children: [
-                for (final s in sessions)
+                for (final s in sessions.take(2))
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(
@@ -879,36 +883,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           stat(Icons.laptop_mac_outlined, 'Assigned to employees', '${eq['assigned'] ?? 0}', onTap: _openProducts),
           stat(Icons.inventory_2_outlined, 'Available in stock', '${eq['available'] ?? 0}', onTap: _openProducts),
           stat(Icons.build_outlined, 'Under repair', '${eq['under_repair'] ?? 0}', onTap: _openProducts),
-          const Divider(height: 14, color: SelmsColors.border),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              waiting.isEmpty ? 'No new hire is waiting for equipment' : 'New hires waiting for equipment',
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: SelmsColors.textSecondary),
-            ),
-          ),
-          for (final w in waiting.take(4))
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Row(
-                children: [
-                  EmployeeAvatar(
-                    apiBaseUrl: widget.apiBaseUrl,
-                    name: w['full_name'] as String? ?? '?',
-                    photoUrl: w['profile_image_url'] as String?,
-                    size: 24,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(w['full_name'] as String? ?? '',
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, color: SelmsColors.textPrimary)),
-                  ),
-                  Text('${w['assigned']} of ${w['needed']} ready',
-                      style: const TextStyle(fontSize: 11, color: SelmsColors.textMuted)),
-                ],
-              ),
-            ),
           const Divider(height: 18, color: SelmsColors.border),
           stat(Icons.chat_bubble_outline, 'Unread employee messages', '$unread', onTap: _openMessages),
         ],

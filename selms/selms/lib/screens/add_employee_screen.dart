@@ -104,18 +104,6 @@ class _AddEmployeeScreenState extends State<AddEmployeeScreen> {
     super.dispose();
   }
 
-  void _generatePassword() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#';
-    final rnd = DateTime.now().millisecondsSinceEpoch;
-    var seed = rnd;
-    String pick() {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      return chars[seed % chars.length];
-    }
-    _tempPassword.text = List.generate(10, (_) => pick()).join();
-    setState(() {});
-  }
-
   void _onPhotoChanged(Uint8List? bytes) {
     setState(() => _profilePhotoBytes = bytes);
   }
@@ -404,25 +392,10 @@ class _AddEmployeeScreenState extends State<AddEmployeeScreen> {
                                     fontWeight: FontWeight.w500,
                                     color: SelmsColors.textSecondary)),
                             const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _tempPassword,
-                                    style: const TextStyle(fontSize: 12.5),
-                                    decoration: selmsFieldDecoration(),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                OutlinedButton(
-                                  onPressed: _generatePassword,
-                                  style: OutlinedButton.styleFrom(
-                                    side: const BorderSide(color: SelmsColors.ink),
-                                    foregroundColor: SelmsColors.ink,
-                                  ),
-                                  child: const Text('Generate', style: TextStyle(fontSize: 12)),
-                                ),
-                              ],
+                            TextField(
+                              controller: _tempPassword,
+                              style: const TextStyle(fontSize: 12.5),
+                              decoration: selmsFieldDecoration(),
                             ),
                           ],
                         ),

@@ -228,6 +228,14 @@ class _SchedulingDialogState extends State<SchedulingDialog> {
   bool _isOwnBooking(Map<String, dynamic> b) =>
       _planMode && b['employee_id'] == widget.employeeId && b['session_type'] == widget.sessionType;
 
+  List<String> get _attendeeIds => [for (final p in _people) p['id'] as String];
+
+  /// After the people change: is the chosen time still free for all of them?
+  Future<void> _recheckSlot() async {
+    if (_date == null || _startTime == null) return;
+    await _trySlot(DateTime.parse(_date!), _startTime!);
+  }
+
   /// Uses [day] at [hhmm] if it is a working day, within the working hours and clashes
   /// with nothing; otherwise says why and keeps the current slot. True if used.
   Future<bool> _trySlot(DateTime day, String hhmm) async {
@@ -252,21 +260,24 @@ class _SchedulingDialogState extends State<SchedulingDialog> {
       return false;
     }
     try {
+      // Never on top of a session that shares someone with this one (the same
+      // employee, or the same HR / IT team): the server says which one.
+      final clash = await _api.checkBookingSlot(
+        date: dateStr,
+        startTime: hhmm,
+        durationMinutes: _sessionMinutes,
+        sessionType: widget.sessionType,
+        employeeId: widget.employeeId,
+        attendeeIds: _attendeeIds,
+        ignoreOwn: _planMode,
+      );
+      if (!mounted) return false;
+      if (clash != null) {
+        setState(() => _error = clash);
+        return false;
+      }
       final dayBookings = (await _api.listBookings(start: day, end: day)).where((b) => !_isOwnBooking(b)).toList();
       if (!mounted) return false;
-      // Never on top of another session: say which one and keep the previous slot.
-      final pickedEnd = startMinutes + _sessionMinutes;
-      for (final b in dayBookings) {
-        final bParts = (b['start_time'] as String).split(':');
-        final bStart = int.parse(bParts[0]) * 60 + int.parse(bParts[1]);
-        final bEnd = bStart + (b['duration_minutes'] as int? ?? _sessionMinutes);
-        if (startMinutes < bEnd && bStart < pickedEnd) {
-          final who = (b['employee_name'] as String?)?.isNotEmpty == true ? ' - ${b['employee_name']}' : '';
-          setState(() => _error = "You can't choose this time: it clashes with ${b['title']}$who "
-              '(${_formatTimeRange(b['start_time'] as String, durationMinutes: bEnd - bStart)}). Pick another time.');
-          return false;
-        }
-      }
       setState(() {
         _error = null;
         _date = dateStr;
@@ -299,7 +310,13 @@ class _SchedulingDialogState extends State<SchedulingDialog> {
       _error = null;
     });
     try {
-      final suggestion = await _api.suggestBookingSlot(notAfter: widget.notAfter);
+      final suggestion = await _api.suggestBookingSlot(
+        notAfter: widget.notAfter,
+        sessionType: widget.sessionType,
+        employeeId: widget.employeeId,
+        attendeeIds: _attendeeIds,
+        ignoreOwn: _planMode,
+      );
       final date = suggestion['date'] as String;
       final dayStart = DateTime.parse(date);
       final dayBookings =
@@ -360,6 +377,7 @@ class _SchedulingDialogState extends State<SchedulingDialog> {
         ..addAll(locked)
         ..addAll(picked.where((p) => !locked.any((l) => l['id'] == p['id'])));
     });
+    await _recheckSlot();
   }
 
   Future<void> _confirm() async {
@@ -525,7 +543,7 @@ class _SchedulingDialogState extends State<SchedulingDialog> {
                       Text(
                         _dayBookings.isEmpty
                             ? 'No conflicts found this day.'
-                            : '${_dayBookings.length} other session${_dayBookings.length == 1 ? '' : 's'} that day — no overlap.',
+                            : '${_dayBookings.length} other session${_dayBookings.length == 1 ? '' : 's'} that day — no clash.',
                         style: const TextStyle(fontSize: 10.5, color: SelmsColors.textSecondary),
                       ),
                       if (_planMode) ...[
@@ -616,7 +634,12 @@ class _SchedulingDialogState extends State<SchedulingDialog> {
                                   if (p['locked'] != true) ...[
                                     const SizedBox(width: 4),
                                     InkWell(
-                                      onTap: _confirming ? null : () => setState(() => _people.remove(p)),
+                                      onTap: _confirming
+                                          ? null
+                                          : () {
+                                              setState(() => _people.remove(p));
+                                              _recheckSlot();
+                                            },
                                       child: const Icon(Icons.close, size: 14, color: SelmsColors.textSecondary),
                                     ),
                                   ],

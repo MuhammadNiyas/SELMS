@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_client.dart';
 import '../theme/selms_colors.dart';
+import '../utils/device.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/it_app_shell.dart';
 import '../widgets/scheduling_dialog.dart';
@@ -446,9 +447,58 @@ class _SmartScheduleScreenState extends State<SmartScheduleScreen> {
     );
   }
 
+  /// IT on a phone: two-line toolbar, and the week grid scrolls sideways.
+  bool get _phone => widget.forIt && selmsOnPhone;
+
+  Widget _phoneToolbar() {
+    Widget box(Widget child, VoidCallback onTap, {EdgeInsets padding = const EdgeInsets.all(8)}) => InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: padding,
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+            child: child,
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            box(const Icon(Icons.chevron_left, size: 18, color: SelmsColors.textSecondary), () => _shiftWeek(-7)),
+            const SizedBox(width: 6),
+            box(const Text('Today', style: TextStyle(fontSize: 12, color: SelmsColors.textSecondary)), _goToThisWeek,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+            const SizedBox(width: 6),
+            box(const Icon(Icons.chevron_right, size: 18, color: SelmsColors.textSecondary), () => _shiftWeek(7)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(_formatRange(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: SelmsColors.textPrimary)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        ElevatedButton.icon(
+          onPressed: _openNewSessionFlow,
+          icon: const Icon(Icons.add, size: 16),
+          label: const Text('Schedule Session', style: TextStyle(fontSize: 12.5)),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF16A34A),
+            foregroundColor: Colors.white,
+            elevation: 0,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildContent() {
     return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+        padding: _phone
+            ? const EdgeInsets.fromLTRB(14, 14, 14, 14)
+            : const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -475,9 +525,9 @@ class _SmartScheduleScreenState extends State<SmartScheduleScreen> {
                 const TopBarActions(),
               ],
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: _phone ? 10 : 14),
             // Toolbar: week navigation on the left, actions on the right
-            Row(
+            if (_phone) _phoneToolbar() else Row(
               children: [
                 InkWell(
                   onTap: () => _shiftWeek(-7),
@@ -557,6 +607,33 @@ class _SmartScheduleScreenState extends State<SmartScheduleScreen> {
     final days = [for (var i = _gridFirstDay; i <= _gridLastDay; i++) _weekMonday.add(Duration(days: i))];
     final hours = List.generate(_dayEndHour - _dayStartHour, (i) => _dayStartHour + i);
 
+    final grid = _grid(days, hours);
+    if (!_phone) return grid;
+    // Phone: each day keeps a readable width; swipe sideways for the rest of the week.
+    const dayWidth = 118.0;
+    final todayIndex = days.indexWhere(_isToday);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final width = c.maxWidth < 64 + days.length * dayWidth ? 64 + days.length * dayWidth : c.maxWidth;
+          final maxOffset = width - c.maxWidth;
+          // Scrolls only as far as needed to show today's column (this week); otherwise starts at Monday.
+          final start = todayIndex <= 0
+              ? 0.0
+              : (64 + (todayIndex + 1) * dayWidth - c.maxWidth).clamp(0.0, maxOffset).toDouble();
+          return SingleChildScrollView(
+            key: ValueKey('week-${_dateKey(days.first)}'),
+            controller: ScrollController(initialScrollOffset: start),
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(width: width, child: grid),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _grid(List<DateTime> days, List<int> hours) {
     return Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
       clipBehavior: Clip.hardEdge,
@@ -817,13 +894,64 @@ class _SmartScheduleScreenState extends State<SmartScheduleScreen> {
             bottom: 0,
             child: Container(height: 1, color: const Color(0xFFE9ECEF)), // end of the day
           ),
-          ...dayBookings.map((b) => _bookingBlock(b)),
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final lanes = _lanes(dayBookings);
+                return Stack(
+                  children: [
+                    for (var i = 0; i < dayBookings.length; i++)
+                      _bookingBlock(dayBookings[i],
+                          lane: lanes[i][0], laneCount: lanes[i][1], columnWidth: constraints.maxWidth),
+                  ],
+                );
+              },
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _bookingBlock(Map<String, dynamic> b) {
+  /// Sessions at the same time (different people) sit side by side: each gets
+  /// a lane [lane, laneCount], and a group of overlapping sessions shares the
+  /// column's width between its lanes.
+  List<List<int>> _lanes(List<Map<String, dynamic>> list) {
+    int end(int i) => _bookingStart(list[i]) + (list[i]['duration_minutes'] as int? ?? 30);
+    final order = List.generate(list.length, (i) => i)
+      ..sort((a, b) => _bookingStart(list[a]).compareTo(_bookingStart(list[b])));
+    final lane = List.filled(list.length, 0);
+    final count = List.filled(list.length, 1);
+    final laneEnds = <int>[];
+    var group = <int>[];
+    var groupEnd = -1;
+    void closeGroup() {
+      for (final i in group) {
+        count[i] = laneEnds.length;
+      }
+      group = [];
+      laneEnds.clear();
+    }
+
+    for (final i in order) {
+      final start = _bookingStart(list[i]);
+      if (start >= groupEnd) closeGroup();
+      var l = laneEnds.indexWhere((e) => e <= start);
+      if (l == -1) {
+        l = laneEnds.length;
+        laneEnds.add(end(i));
+      } else {
+        laneEnds[l] = end(i);
+      }
+      lane[i] = l;
+      group.add(i);
+      if (end(i) > groupEnd) groupEnd = end(i);
+    }
+    closeGroup();
+    return [for (var i = 0; i < list.length; i++) [lane[i], count[i]]];
+  }
+
+  Widget _bookingBlock(Map<String, dynamic> b, {int lane = 0, int laneCount = 1, double columnWidth = 0}) {
     final startMinutes = _bookingStart(b);
     final dayStartMinutes = _dayStartHour * 60;
     final top = ((startMinutes - dayStartMinutes) / 60) * _hourHeight;
@@ -854,10 +982,11 @@ class _SmartScheduleScreenState extends State<SmartScheduleScreen> {
         ? Padding(padding: const EdgeInsets.only(right: 4), child: Icon(Icons.videocam, size: 11, color: fg))
         : const SizedBox.shrink();
 
+    final laneWidth = (columnWidth - 6) / laneCount;
     return Positioned(
       top: top + 2,
-      left: 3,
-      right: 3,
+      left: 3 + lane * laneWidth,
+      width: laneCount > 1 ? laneWidth - 2 : laneWidth,
       height: blockHeight,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,

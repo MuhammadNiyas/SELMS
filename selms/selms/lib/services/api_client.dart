@@ -415,14 +415,55 @@ class ApiClient {
     return ((jsonDecode(res.body) as Map<String, dynamic>)['tasks'] as List).cast<Map<String, dynamic>>();
   }
 
-  Future<Map<String, dynamic>> suggestBookingSlot({int durationMinutes = 30, String? notAfter}) async {
+  /// Who the session is for, so clashes are checked per person: only a session
+  /// sharing someone (the same employee, or the HR / IT team) takes the time.
+  /// [ignoreOwn] skips this employee's own session of this type (it is being moved).
+  Map<String, String> _partyParams(
+          {String? sessionType, String? employeeId, List<String> attendeeIds = const [], bool ignoreOwn = false}) =>
+      {
+        if (sessionType != null) 'session_type': sessionType,
+        if (employeeId != null) 'employee_id': employeeId,
+        if (attendeeIds.isNotEmpty) 'attendee_ids': attendeeIds.join(','),
+        if (ignoreOwn) 'ignore_own': '1',
+      };
+
+  Future<Map<String, dynamic>> suggestBookingSlot({
+    int durationMinutes = 30,
+    String? notAfter,
+    String? sessionType,
+    String? employeeId,
+    List<String> attendeeIds = const [],
+    bool ignoreOwn = false,
+  }) async {
     final uri = Uri.parse('$baseUrl/api/bookings/suggest').replace(queryParameters: {
       'duration_minutes': '$durationMinutes',
       if (notAfter != null) 'not_after': notAfter,
+      ..._partyParams(sessionType: sessionType, employeeId: employeeId, attendeeIds: attendeeIds, ignoreOwn: ignoreOwn),
     });
     final res = await http.get(uri, headers: _headers);
     if (res.statusCode != 200) throw ApiException(_extractMessage(res));
     return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// null when the time is free for these people, otherwise why it clashes.
+  Future<String?> checkBookingSlot({
+    required String date,
+    required String startTime,
+    int durationMinutes = 30,
+    String? sessionType,
+    String? employeeId,
+    List<String> attendeeIds = const [],
+    bool ignoreOwn = false,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/bookings/check').replace(queryParameters: {
+      'date': date,
+      'start_time': startTime,
+      'duration_minutes': '$durationMinutes',
+      ..._partyParams(sessionType: sessionType, employeeId: employeeId, attendeeIds: attendeeIds, ignoreOwn: ignoreOwn),
+    });
+    final res = await http.get(uri, headers: _headers);
+    if (res.statusCode != 200) throw ApiException(_extractMessage(res));
+    return (jsonDecode(res.body) as Map<String, dynamic>)['clash'] as String?;
   }
 
   Future<Map<String, dynamic>> createBooking({

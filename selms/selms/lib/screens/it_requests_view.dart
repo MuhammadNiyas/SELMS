@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/api_client.dart';
 import '../theme/selms_colors.dart';
+import '../utils/device.dart';
 import '../widgets/employee_avatar.dart';
 import 'it_products_screen.dart';
 import 'it_shipments_screen.dart';
@@ -339,6 +340,19 @@ class _RequestCardState extends State<_RequestCard> {
     };
   }
 
+  /// The status chips: at the end of the header row on a laptop, under the
+  /// name on a phone. [gap] adds the space between them used in a Row.
+  List<Widget> _statusChips(int assigned, int needed, {bool gap = false}) {
+    if (!_open) return [_chip('Cancelled by HR', const Color(0xFFF3F4F6), SelmsColors.textSecondary)];
+    if (_fulfilled) return [_chip('Done', SelmsColors.statusActiveBg, SelmsColors.statusActiveText)];
+    return [
+      _chip('$assigned of $needed assigned',
+          assigned == needed ? SelmsColors.statusActiveBg : SelmsColors.statusOnboardingBg,
+          assigned == needed ? SelmsColors.statusActiveText : SelmsColors.statusOnboardingText),
+      if (_remote) ...[if (gap) const SizedBox(width: 8), _parcelChip()],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final name = _emp['full_name'] as String? ?? '';
@@ -404,19 +418,14 @@ class _RequestCardState extends State<_RequestCard> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 12, color: SelmsColors.textMuted),
                           ),
+                          if (selmsOnPhone) ...[
+                            const SizedBox(height: 6),
+                            Wrap(spacing: 6, runSpacing: 6, children: _statusChips(assigned, needed)),
+                          ],
                         ],
                       ),
                     ),
-                    if (!_open)
-                      _chip('Cancelled by HR', const Color(0xFFF3F4F6), SelmsColors.textSecondary)
-                    else if (_fulfilled)
-                      _chip('Done', SelmsColors.statusActiveBg, SelmsColors.statusActiveText)
-                    else ...[
-                      _chip('$assigned of $needed assigned',
-                          assigned == needed ? SelmsColors.statusActiveBg : SelmsColors.statusOnboardingBg,
-                          assigned == needed ? SelmsColors.statusActiveText : SelmsColors.statusOnboardingText),
-                      if (_remote) ...[const SizedBox(width: 8), _parcelChip()],
-                    ],
+                    if (!selmsOnPhone) ..._statusChips(assigned, needed, gap: true),
                     const SizedBox(width: 10),
                     Icon(_expanded ? Icons.expand_less : Icons.expand_more, size: 20, color: SelmsColors.textMuted),
                   ],
@@ -426,22 +435,34 @@ class _RequestCardState extends State<_RequestCard> {
             if (_expanded) ...[
               const Divider(height: 1, color: SelmsColors.border),
               Padding(
-                padding: const EdgeInsets.all(20),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 5, child: _equipmentColumn(assigned, needed)),
-                    const SizedBox(width: 28),
-                    Expanded(flex: 5, child: _detailsColumn()),
-                  ],
-                ),
+                padding: EdgeInsets.all(selmsOnPhone ? 14 : 20),
+                child: selmsOnPhone
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _equipmentColumn(assigned, needed),
+                          const SizedBox(height: 18),
+                          _detailsColumn(),
+                        ],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 5, child: _equipmentColumn(assigned, needed)),
+                          const SizedBox(width: 28),
+                          Expanded(flex: 5, child: _detailsColumn()),
+                        ],
+                      ),
               ),
               if (_open && (assigned < needed || _remote)) ...[
                 const Divider(height: 1, color: SelmsColors.border),
                 Container(
+                  width: double.infinity,
                   color: SelmsColors.fieldBg,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  child: Row(
+                  padding: EdgeInsets.symmetric(horizontal: selmsOnPhone ? 14 : 20, vertical: 12),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
                     children: [
                       if (assigned < needed)
                         OutlinedButton.icon(
@@ -450,7 +471,6 @@ class _RequestCardState extends State<_RequestCard> {
                           label: const Text('Assign equipment', style: TextStyle(fontSize: 12.5)),
                         ),
                       if (_remote) ...[
-                        const SizedBox(width: 10),
                         OutlinedButton.icon(
                           onPressed: _goShipments,
                           icon: const Icon(Icons.local_shipping_outlined, size: 15),
@@ -749,13 +769,32 @@ class _ReturnCardState extends State<_ReturnCard> {
         child: Text(text, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: fg)),
       );
 
+  /// "Equipment return" plus, when it applies, "Parcel to review" or "Ready to return".
+  List<Widget> _returnBadges({bool gap = false}) {
+    final fromEmployee = _parcel?['from_employee'] == true && !_fulfilled;
+    return [
+      _badge('Equipment return', const Color(0xFFFAECE7), const Color(0xFF993C1D)),
+      if (fromEmployee) ...[
+        if (gap) const SizedBox(width: 6),
+        _badge('Parcel to review', SelmsColors.accentBg, SelmsColors.ink),
+      ] else if (!_fulfilled && _d['ready_at'] != null) ...[
+        if (gap) const SizedBox(width: 6),
+        _badge('Ready to return', SelmsColors.statusActiveBg, SelmsColors.statusActiveText),
+      ],
+    ];
+  }
+
+  Widget _returnChip(int returned, int total) => _fulfilled
+      ? _chip(total == 0 ? 'Nothing to collect' : 'Done', SelmsColors.statusActiveBg, SelmsColors.statusActiveText)
+      : _chip(total == 0 ? 'To confirm' : '$returned of $total received', SelmsColors.statusOnboardingBg,
+          SelmsColors.statusOnboardingText);
+
   @override
   Widget build(BuildContext context) {
     final name = _emp['full_name'] as String? ?? '';
     final returned = (_d['returned_count'] as num).toInt();
     final total = (_d['total_count'] as num).toInt();
     final lastDay = _d['last_working_day'] as String?;
-    final fromEmployee = _parcel?['from_employee'] == true && !_fulfilled;
 
     return Container(
       decoration: BoxDecoration(
@@ -794,14 +833,9 @@ class _ReturnCardState extends State<_ReturnCard> {
                                   style: const TextStyle(
                                       fontSize: 15, fontWeight: FontWeight.w600, color: SelmsColors.textPrimary)),
                             ),
-                            const SizedBox(width: 8),
-                            _badge('Equipment return', const Color(0xFFFAECE7), const Color(0xFF993C1D)),
-                            if (fromEmployee) ...[
-                              const SizedBox(width: 6),
-                              _badge('Parcel to review', SelmsColors.accentBg, SelmsColors.ink),
-                            ] else if (!_fulfilled && _d['ready_at'] != null) ...[
-                              const SizedBox(width: 6),
-                              _badge('Ready to return', SelmsColors.statusActiveBg, SelmsColors.statusActiveText),
+                            if (!selmsOnPhone) ...[
+                              const SizedBox(width: 8),
+                              ..._returnBadges(gap: true),
                             ],
                           ],
                         ),
@@ -811,14 +845,18 @@ class _ReturnCardState extends State<_ReturnCard> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 12, color: SelmsColors.textMuted),
                         ),
+                        if (selmsOnPhone) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [..._returnBadges(), _returnChip(returned, total)],
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                  if (_fulfilled)
-                    _chip(total == 0 ? 'Nothing to collect' : 'Done', SelmsColors.statusActiveBg, SelmsColors.statusActiveText)
-                  else
-                    _chip(total == 0 ? 'To confirm' : '$returned of $total received', SelmsColors.statusOnboardingBg,
-                        SelmsColors.statusOnboardingText),
+                  if (!selmsOnPhone) _returnChip(returned, total),
                   const SizedBox(width: 10),
                   Icon(_expanded ? Icons.expand_less : Icons.expand_more, size: 20, color: SelmsColors.textMuted),
                 ],
@@ -828,17 +866,57 @@ class _ReturnCardState extends State<_ReturnCard> {
           if (_expanded) ...[
             const Divider(height: 1, color: SelmsColors.border),
             Padding(
-              padding: const EdgeInsets.all(20),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 5, child: _equipmentColumn(returned, total)),
-                  const SizedBox(width: 28),
-                  Expanded(flex: 5, child: _detailsColumn(lastDay)),
-                ],
-              ),
+              padding: EdgeInsets.all(selmsOnPhone ? 14 : 20),
+              child: selmsOnPhone
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _equipmentColumn(returned, total),
+                        const SizedBox(height: 18),
+                        _detailsColumn(lastDay),
+                      ],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 5, child: _equipmentColumn(returned, total)),
+                        const SizedBox(width: 28),
+                        Expanded(flex: 5, child: _detailsColumn(lastDay)),
+                      ],
+                    ),
             ),
-            if (!_fulfilled && total > 0) ...[
+            if (!_fulfilled && total > 0 && selmsOnPhone) ...[
+              const Divider(height: 1, color: SelmsColors.border),
+              Container(
+                width: double.infinity,
+                color: SelmsColors.fieldBg,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(
+                        builder: (_) => ItProductsScreen(apiBaseUrl: widget.apiBaseUrl, itToken: widget.itToken),
+                      )),
+                      icon: const Icon(Icons.inventory_2_outlined, size: 15),
+                      label: const Text('Receive in Products', style: TextStyle(fontSize: 12.5)),
+                    ),
+                    if (_byPost)
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(
+                          builder: (_) => ItShipmentsScreen(
+                              apiBaseUrl: widget.apiBaseUrl, itToken: widget.itToken, initialDirection: 'return'),
+                        )),
+                        icon: const Icon(Icons.local_shipping_outlined, size: 15),
+                        label: Text(_parcel == null ? 'Return shipments' : 'Review the parcel',
+                            style: const TextStyle(fontSize: 12.5)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            if (!_fulfilled && total > 0 && !selmsOnPhone) ...[
               const Divider(height: 1, color: SelmsColors.border),
               Container(
                 color: SelmsColors.fieldBg,

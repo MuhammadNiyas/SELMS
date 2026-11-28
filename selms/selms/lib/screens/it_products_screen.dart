@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/equipment.dart';
 import '../services/api_client.dart';
 import '../theme/selms_colors.dart';
+import '../utils/device.dart';
 import '../widgets/app_shell.dart' show AppShell, SelmsRoute, TopBarActions;
 import '../widgets/employee_avatar.dart';
 import '../widgets/it_app_shell.dart';
@@ -331,8 +332,11 @@ class _ItProductsScreenState extends State<ItProductsScreen> {
 
   Widget _buildContent() {
     final selectedItems = _items.where((e) => _selectedIds.contains(e.id)).toList();
+    final phone = selmsOnPhone && !widget.viewOnly;
     return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+        padding: phone
+            ? const EdgeInsets.fromLTRB(14, 14, 14, 14)
+            : const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -352,8 +356,8 @@ class _ItProductsScreenState extends State<ItProductsScreen> {
                 const TopBarActions(),
               ],
             ),
-            const SizedBox(height: 16),
-            Row(
+            SizedBox(height: phone ? 12 : 16),
+            if (phone) _phoneToolbar(selectedItems) else Row(
               children: [
                 Expanded(
                   child: Container(
@@ -455,12 +459,13 @@ class _ItProductsScreenState extends State<ItProductsScreen> {
                 ],
               ],
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: phone ? 12 : 16),
             Expanded(child: _buildBody()),
             if (!widget.viewOnly) ...[
-            const SizedBox(height: 14),
+            SizedBox(height: phone ? 10 : 14),
             Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+              // Phone: left-aligned, clear of the assistant button bottom-right.
+              mainAxisAlignment: phone ? MainAxisAlignment.start : MainAxisAlignment.end,
               children: [
                 if (_selecting) ...[
                   TextButton(
@@ -494,6 +499,244 @@ class _ItProductsScreenState extends State<ItProductsScreen> {
     );
   }
 
+  // ---------------------------------------------------------------- phone
+
+  Widget _phoneToolbar(List<Equipment> selectedItems) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    const Icon(Icons.search, size: 15, color: SelmsColors.textMuted),
+                    ...selectedItems.map((e) => Chip(
+                          label: Text(e.name, style: const TextStyle(fontSize: 11.5)),
+                          backgroundColor: SelmsColors.accentBg,
+                          deleteIcon: const Icon(Icons.close, size: 13),
+                          onDeleted: () => _toggleSelected(e.id),
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6), side: BorderSide.none),
+                        )),
+                    SizedBox(
+                      width: 170,
+                      child: TextField(
+                        controller: _searchCtrl,
+                        onChanged: (_) => _load(),
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          isDense: true,
+                          hintText: selectedItems.isEmpty ? 'Search equipment...' : 'Search or tick more...',
+                          hintStyle: const TextStyle(fontSize: 12.5, color: SelmsColors.textMuted),
+                        ),
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            InkWell(
+              key: _filterButtonKey,
+              onTap: _openFilterPanel,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: SelmsColors.ink, borderRadius: BorderRadius.circular(8)),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Icon(Icons.filter_list, size: 16, color: Colors.white),
+                    if (_activeFilterCount > 0)
+                      Positioned(
+                        right: -6,
+                        top: -6,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(color: SelmsColors.rose, shape: BoxShape.circle),
+                          child: Text('$_activeFilterCount',
+                              style: const TextStyle(fontSize: 8, color: Colors.white, fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _exportExcel,
+                icon: const Icon(Icons.table_chart_outlined, size: 16, color: Colors.white),
+                label: const Text('Export Excel', style: TextStyle(fontSize: 12.5)),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: const Color(0xFF16A34A),
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.of(context)
+                      .push(MaterialPageRoute(
+                        builder: (_) => AddEquipmentScreen(apiBaseUrl: widget.apiBaseUrl, itToken: widget.itToken),
+                      ))
+                      .then((_) => _loadTypesThenItems());
+                },
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Add equipment', style: TextStyle(fontSize: 12.5)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: SelmsColors.ink,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  void _openDetail(Equipment e) {
+    Navigator.of(context)
+        .push(MaterialPageRoute(
+          builder: (_) => EquipmentDetailScreen(
+            apiBaseUrl: widget.apiBaseUrl,
+            itToken: widget.itToken,
+            equipmentId: e.id,
+            viewOnly: widget.viewOnly,
+          ),
+        ))
+        .then((_) => _load());
+  }
+
+  /// Phone: one item per row - photo, name, "type · serial", status, and who holds it.
+  Widget _phoneList() {
+    return Container(
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+      clipBehavior: Clip.antiAlias,
+      child: ListView.separated(
+        padding: const EdgeInsets.only(bottom: 70), // clear of the assistant button
+        itemCount: _items.length,
+        separatorBuilder: (_, _) => const Divider(height: 1, color: SelmsColors.border),
+        itemBuilder: (context, i) {
+          final e = _items[i];
+          final isSelectable = e.status == 'available';
+          final isChecked = _selectedIds.contains(e.id);
+          return InkWell(
+            onTap: _selecting ? (isSelectable ? () => _toggleSelected(e.id) : null) : () => _openDetail(e),
+            child: Container(
+              color: isChecked ? SelmsColors.accentBg : Colors.transparent,
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              child: Row(
+                children: [
+                  if (_selecting)
+                    SizedBox(
+                      width: 32,
+                      child: isSelectable
+                          ? Checkbox(
+                              value: isChecked,
+                              onChanged: (_) => _toggleSelected(e.id),
+                              activeColor: SelmsColors.ink,
+                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            )
+                          : const Icon(Icons.block, size: 14, color: SelmsColors.border),
+                    ),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    clipBehavior: Clip.hardEdge,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: SelmsColors.border),
+                    ),
+                    alignment: Alignment.center,
+                    child: (e.photoUrl != null && e.photoUrl!.isNotEmpty)
+                        ? Image.network('${widget.apiBaseUrl}${e.photoUrl}',
+                            fit: BoxFit.cover,
+                            width: 40,
+                            height: 40,
+                            errorBuilder: (_, _, _) =>
+                                const Icon(Icons.inventory_2_outlined, size: 16, color: SelmsColors.textMuted))
+                        : const Icon(Icons.inventory_2_outlined, size: 16, color: SelmsColors.textMuted),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(e.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 13.5, fontWeight: FontWeight.w500, color: SelmsColors.textPrimary)),
+                        const SizedBox(height: 2),
+                        Text('${e.type} · ${e.serialNumber}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5, color: SelmsColors.textMuted)),
+                        if (e.assignedToEmployeeName != null) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              EmployeeAvatar(
+                                apiBaseUrl: widget.apiBaseUrl,
+                                name: e.assignedToEmployeeName!,
+                                photoUrl: e.assignedToEmployeePhotoUrl,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  e.assignedToEmployeeId == null
+                                      ? e.assignedToEmployeeName!
+                                      : '${e.assignedToEmployeeName!} · ${e.assignedToEmployeeId}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11.5, color: SelmsColors.textSecondary),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    decoration: BoxDecoration(color: _statusBg(e.status), borderRadius: BorderRadius.circular(20)),
+                    child: Text(
+                      _statusLabel(e.status),
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: _statusFg(e.status)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildBody() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) {
@@ -503,6 +746,7 @@ class _ItProductsScreenState extends State<ItProductsScreen> {
       return const Center(
           child: Text('No equipment found.', style: TextStyle(fontSize: 13, color: SelmsColors.textMuted)));
     }
+    if (selmsOnPhone && !widget.viewOnly) return _phoneList();
     return Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
       child: Column(

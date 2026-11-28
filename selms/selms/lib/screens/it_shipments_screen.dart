@@ -18,6 +18,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/api_client.dart';
 import '../widgets/employee_avatar.dart';
 import '../theme/selms_colors.dart';
+import '../utils/device.dart';
 import '../widgets/app_shell.dart' show TopBarActions;
 import '../widgets/it_app_shell.dart';
 
@@ -123,8 +124,67 @@ class _ShipmentsPageState extends State<ShipmentsPage> {
     if (mounted) setState(() => _expandedId = created['_id'] as String);
   }
 
+  /// Phone layout for IT (HR's read-only view is laptop only).
+  bool get _phone => selmsOnPhone && !widget.readOnly;
+
+  Widget _phoneHeader() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Shipments',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: SelmsColors.textPrimary)),
+        const SizedBox(height: 2),
+        const Text('Equipment posted to remote employees, and returned by leavers, via Pos Malaysia.',
+            style: TextStyle(fontSize: 12, color: SelmsColors.textMuted)),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _loading ? null : () => _load(),
+                icon: const Icon(Icons.refresh, size: 15),
+                label: const Text('Refresh', style: TextStyle(fontSize: 12)),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: SelmsColors.textPrimary,
+                  side: const BorderSide(color: SelmsColors.border),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: _newShipment,
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('New shipment', style: TextStyle(fontSize: 12.5)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: SelmsColors.ink,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_phone) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _phoneHeader(),
+            const SizedBox(height: 12),
+            Expanded(child: _buildBody()),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
       child: Column(
@@ -216,17 +276,24 @@ class _ShipmentsPageState extends State<ShipmentsPage> {
                 SelmsColors.statusActiveBg, SelmsColors.statusActiveText),
           ],
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: _phone ? 10 : 14),
         Container(
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _segment('Onboarding · to employee', 'to_employee'),
-              _segment('Offboarding · returns', 'return'),
-            ],
-          ),
+          child: _phone
+              ? Row(
+                  children: [
+                    Expanded(child: _segment('To employees', 'to_employee', center: true)),
+                    Expanded(child: _segment('Returns', 'return', center: true)),
+                  ],
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _segment('Onboarding · to employee', 'to_employee'),
+                    _segment('Offboarding · returns', 'return'),
+                  ],
+                ),
         ),
         const SizedBox(height: 12),
         Expanded(
@@ -237,7 +304,7 @@ class _ShipmentsPageState extends State<ShipmentsPage> {
                   child: _emptyState(),
                 )
               : ListView.separated(
-                  padding: const EdgeInsets.only(bottom: 24),
+                  padding: EdgeInsets.only(bottom: _phone ? 76 : 24),
                   itemCount: rows.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (_, i) {
@@ -267,6 +334,41 @@ class _ShipmentsPageState extends State<ShipmentsPage> {
   }
 
   Widget _summaryCard(String label, int value, IconData icon, Color bg, Color fg) {
+    if (_phone) {
+      // Phone: the number and the word, side by side in three narrow cards.
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+          child: Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+                child: Icon(icon, size: 15, color: fg),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('$value',
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w600, color: SelmsColors.textPrimary, height: 1.1)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(label, style: const TextStyle(fontSize: 11, color: SelmsColors.textMuted)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -296,7 +398,7 @@ class _ShipmentsPageState extends State<ShipmentsPage> {
     );
   }
 
-  Widget _segment(String label, String value) {
+  Widget _segment(String label, String value, {bool center = false}) {
     final active = _direction == value;
     return InkWell(
       onTap: () => setState(() {
@@ -306,6 +408,7 @@ class _ShipmentsPageState extends State<ShipmentsPage> {
       borderRadius: BorderRadius.circular(8),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        alignment: center ? Alignment.center : null,
         decoration: BoxDecoration(
           color: active ? SelmsColors.ink : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
@@ -481,6 +584,61 @@ class _ShipmentCardState extends State<_ShipmentCard> {
     );
   }
 
+  bool get _phone => selmsOnPhone && !widget.readOnly;
+
+  /// Phone header: avatar, name and status on top; the items and the Pos
+  /// reference on the lines under the name.
+  Widget _phoneHeaderRow(String name, String itemsText, String ref) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        EmployeeAvatar(
+          apiBaseUrl: widget.apiBaseUrl,
+          name: name,
+          photoUrl: (_s['recipient'] as Map?)?['profile_image_url'] as String?,
+          size: 34,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w600, color: SelmsColors.textPrimary)),
+                  ),
+                  const SizedBox(width: 6),
+                  _pill(_statusLabel(_status), _statusBg(_status), _statusFg(_status)),
+                ],
+              ),
+              Text('${_s['employee_id']} · ${_recipient['work_location_type'] ?? ''}',
+                  style: const TextStyle(fontSize: 11.5, color: SelmsColors.textMuted)),
+              const SizedBox(height: 4),
+              Text(itemsText,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: SelmsColors.textSecondary)),
+              Text(ref.isEmpty ? 'No reference yet' : 'Ref $ref',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: ref.isEmpty ? SelmsColors.textMuted : SelmsColors.textPrimary,
+                      fontWeight: ref.isEmpty ? FontWeight.w400 : FontWeight.w500)),
+            ],
+          ),
+        ),
+        const SizedBox(width: 4),
+        Icon(widget.expanded ? Icons.expand_less : Icons.expand_more, size: 18, color: SelmsColors.textMuted),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final name = _s['employee_name'] as String? ?? '';
@@ -495,8 +653,10 @@ class _ShipmentCardState extends State<_ShipmentCard> {
           InkWell(
             onTap: widget.onToggle,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              child: Row(
+              padding: EdgeInsets.symmetric(horizontal: _phone ? 14 : 18, vertical: _phone ? 12 : 14),
+              child: _phone
+                  ? _phoneHeaderRow(name, itemsText, ref)
+                  : Row(
                 children: [
                   EmployeeAvatar(
                     apiBaseUrl: widget.apiBaseUrl,
@@ -546,12 +706,30 @@ class _ShipmentCardState extends State<_ShipmentCard> {
             const Divider(height: 1, color: SelmsColors.border),
             Container(
               color: SelmsColors.fieldBg,
-              padding: const EdgeInsets.all(18),
+              padding: EdgeInsets.all(_phone ? 14 : 18),
               child: _details(),
             ),
           ],
         ],
       ),
+    );
+  }
+
+  /// Laptop: side by side. Phone: one under the other.
+  Widget _twoColumns(Widget left, Widget right) {
+    if (_phone) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [left, const SizedBox(height: 18), right],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(flex: 5, child: left),
+        const SizedBox(width: 28),
+        Expanded(flex: 5, child: right),
+      ],
     );
   }
 
@@ -567,13 +745,9 @@ class _ShipmentCardState extends State<_ShipmentCard> {
       children: [
         _progressSteps(),
         const SizedBox(height: 18),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        _twoColumns(
             // --- Who it's for (copy straight into the Pos form) ---
-            Expanded(
-              flex: 5,
-              child: Column(
+            Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _heading(_isReturn ? 'SEND TO (COMPANY)' : 'DELIVER TO'),
@@ -608,12 +782,8 @@ class _ShipmentCardState extends State<_ShipmentCard> {
                     ..._items.map(_parcelItem),
                 ],
               ),
-            ),
-            const SizedBox(width: 28),
             // --- The Pos order ---
-            Expanded(
-              flex: 5,
-              child: Column(
+            Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _heading('POS MALAYSIA ORDER'),
@@ -683,10 +853,31 @@ class _ShipmentCardState extends State<_ShipmentCard> {
                   ],
                 ],
               ),
-            ),
-          ],
         ),
-        if (!widget.readOnly) ...[
+        if (!widget.readOnly && _phone) ...[
+          const SizedBox(height: 16),
+          const Divider(height: 1, color: SelmsColors.border),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (_isReturn) ..._returnActions() else ..._nextActions(),
+              if (!_isReturn && _status != 'cancelled' && _status != 'delivered')
+                TextButton(
+                  onPressed: _busy ? null : () => _setStatus('cancelled'),
+                  child: const Text('Cancel shipment', style: TextStyle(fontSize: 12, color: SelmsColors.textSecondary)),
+                ),
+              TextButton.icon(
+                onPressed: _busy ? null : _delete,
+                icon: const Icon(Icons.delete_outline, size: 15, color: SelmsColors.rose),
+                label: const Text('Delete', style: TextStyle(fontSize: 12, color: SelmsColors.rose)),
+              ),
+            ],
+          ),
+        ],
+        if (!widget.readOnly && !_phone) ...[
           const SizedBox(height: 16),
           const Divider(height: 1, color: SelmsColors.border),
           const SizedBox(height: 10),
@@ -720,12 +911,10 @@ class _ShipmentCardState extends State<_ShipmentCard> {
   List<Widget> _returnActions() {
     if (_status == 'cancelled') {
       final why = _s['cancel_reason'] as String? ?? '';
-      return [
-        Flexible(
-          child: Text('Cancelled — the employee was asked to send it again${why.isNotEmpty ? ' ($why)' : ''}.',
-              style: const TextStyle(fontSize: 12, color: SelmsColors.textMuted)),
-        ),
-      ];
+      final note = Text('Cancelled — the employee was asked to send it again${why.isNotEmpty ? ' ($why)' : ''}.',
+          style: const TextStyle(fontSize: 12, color: SelmsColors.textMuted));
+      // A Wrap (phone) can't hold a Flexible; the laptop's Row needs one.
+      return [if (_phone) note else Flexible(child: note)];
     }
     if (_status == 'delivered') {
       return const [
@@ -1046,6 +1235,30 @@ class _ShipmentCardState extends State<_ShipmentCard> {
       ]);
     }
     final current = _statusSteps.indexOf(_status);
+    if (_phone) {
+      // Phone: each step is a tick over its short label, four across.
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < _statusSteps.length; i++)
+            Expanded(
+              child: Column(
+                children: [
+                  Icon(i <= current ? Icons.check_circle : Icons.radio_button_unchecked,
+                      size: 17, color: i <= current ? SelmsColors.statusActiveText : SelmsColors.textMuted),
+                  const SizedBox(height: 4),
+                  Text(_statusLabel(_statusSteps[i]),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: i == current ? FontWeight.w600 : FontWeight.w400,
+                          color: i <= current ? SelmsColors.textPrimary : SelmsColors.textMuted)),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
     return Row(
       children: [
         for (var i = 0; i < _statusSteps.length; i++) ...[

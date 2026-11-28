@@ -1,10 +1,8 @@
 // lib/screens/employee_edit_screen.dart
 
 import 'dart:typed_data';
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../models/employee.dart';
 import '../services/api_client.dart';
 import '../theme/selms_colors.dart';
 import '../utils/employee_rules.dart';
@@ -142,21 +140,6 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
         });
       }
     }
-  }
-
-  /// 12 characters, no look-alikes (0/O, 1/l/I), with a symbol and a digit.
-  String _randomPassword() {
-    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ', lower = 'abcdefghijkmnpqrstuvwxyz';
-    const digits = '23456789', symbols = '!@#\$%&*?';
-    final rnd = math.Random.secure();
-    String pick(String set) => set[rnd.nextInt(set.length)];
-    final chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
-    final all = upper + lower + digits + symbols;
-    while (chars.length < 12) {
-      chars.add(pick(all));
-    }
-    chars.shuffle(rnd);
-    return chars.join();
   }
 
   Future<void> _save() async {
@@ -556,15 +539,6 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
                                       _ => 'No password is stored to show. Type one to set a new password.',
                                     },
                                     style: const TextStyle(fontSize: 10.5, color: SelmsColors.textMuted),
-                                  ),
-                                ),
-                                InkWell(
-                                  onTap: () => setState(() => _passwordCtrl.text = _randomPassword()),
-                                  child: const Padding(
-                                    padding: EdgeInsets.only(left: 8),
-                                    child: Text('Generate',
-                                        style: TextStyle(
-                                            fontSize: 11, fontWeight: FontWeight.w600, color: SelmsColors.ink)),
                                   ),
                                 ),
                               ],

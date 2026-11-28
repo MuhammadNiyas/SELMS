@@ -19,6 +19,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_client.dart';
 import '../theme/selms_colors.dart';
+import '../utils/device.dart';
 import '../widgets/app_shell.dart' show TopBarActions;
 import '../widgets/employee_avatar.dart';
 import '../widgets/it_app_shell.dart';
@@ -94,7 +95,7 @@ class _ItDashboardScreenState extends State<ItDashboardScreen> {
       itToken: widget.itToken,
       activeRoute: ItRoute.dashboard,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(28, 24, 28, 0),
+        padding: selmsOnPhone ? const EdgeInsets.fromLTRB(14, 14, 14, 0) : const EdgeInsets.fromLTRB(28, 24, 28, 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -261,9 +262,9 @@ class _ItDashboardScreenState extends State<ItDashboardScreen> {
             ),
           );
         }
-        // Small window: the same cards, one under another.
+        // Small window: the same cards, one under another (phone: room for the assistant button).
         return ListView(
-          padding: const EdgeInsets.only(bottom: 28),
+          padding: EdgeInsets.only(bottom: selmsOnPhone ? 84 : 28),
           children: [
             kpis(c.maxWidth),
             const SizedBox(height: 14),
@@ -352,6 +353,55 @@ class _ItDashboardScreenState extends State<ItDashboardScreen> {
     Color iconColor = SelmsColors.ink,
     VoidCallback? onTap,
   }) {
+    if (selmsOnPhone) {
+      // Phone: icon and number on top, the words underneath, so a half-width card isn't cut off.
+      return Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: SelmsColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(color: SelmsColors.accentBg, borderRadius: BorderRadius.circular(8)),
+                      child: Icon(icon, size: 17, color: iconColor),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(value,
+                          style: const TextStyle(
+                              fontSize: 22, height: 1.1, fontWeight: FontWeight.w700, color: SelmsColors.textPrimary)),
+                    ),
+                    if (onTap != null) const Icon(Icons.chevron_right, size: 18, color: SelmsColors.textMuted),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: SelmsColors.textSecondary)),
+                Text(sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, color: SelmsColors.textMuted)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(12),
@@ -480,7 +530,241 @@ class _ItDashboardScreenState extends State<ItDashboardScreen> {
 
   // ---- the work queue
 
+  // ---- the work queue on a phone: a full-width filter, then one card per
+  // person - who, what's next, how far along and by when - most urgent first.
+
+  String _whenText(int? days) => days == null
+      ? 'No date set'
+      : days < 0
+      ? '${-days} day${days == -1 ? '' : 's'} late'
+      : days == 0
+      ? 'Today'
+      : 'In $days day${days == 1 ? '' : 's'}';
+
+  Widget _phoneQueueCard(List<Map<String, dynamic>> all) {
+    final rows = _filter == 'all' ? all : all.where((r) => r['process'] == _filter).toList();
+    final urgent = all.where((r) => r['status'] != 'on_track').length;
+
+    Widget segment(String key, String label, int count) {
+      final active = _filter == key;
+      return Expanded(
+        child: InkWell(
+          onTap: () => setState(() => _filter = key),
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: active ? SelmsColors.ink : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('$label · $count',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                      color: active ? Colors.white : SelmsColors.textSecondary)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: SelmsColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Text('Work queue',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: SelmsColors.textPrimary)),
+              const Spacer(),
+              if (urgent > 0)
+                _statusPill(all.any((r) => r['status'] == 'overdue') ? 'overdue' : 'due_soon')
+              else if (all.isNotEmpty)
+                _statusPill('on_track'),
+            ],
+          ),
+          if (all.isNotEmpty)
+            Text(
+              '${all.length} waiting on IT${urgent > 0 ? ' · $urgent need attention' : ''}',
+              style: const TextStyle(fontSize: 11.5, color: SelmsColors.textMuted),
+            ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(color: SelmsColors.accentBg, borderRadius: BorderRadius.circular(10)),
+            child: Row(
+              children: [
+                segment('all', 'All', all.length),
+                segment('onboarding', 'New hires', all.where((r) => r['process'] == 'onboarding').length),
+                segment('offboarding', 'Leaving', all.where((r) => r['process'] == 'offboarding').length),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (rows.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 22),
+              decoration: BoxDecoration(color: const Color(0xFFF7FAF8), borderRadius: BorderRadius.circular(10)),
+              child: Column(
+                children: [
+                  const Icon(Icons.check_circle_outline, size: 30, color: _good),
+                  const SizedBox(height: 8),
+                  Text(
+                    _filter == 'onboarding'
+                        ? 'No new hires to prepare.'
+                        : _filter == 'offboarding'
+                        ? 'No one leaving right now.'
+                        : 'Nothing waiting on IT.',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: SelmsColors.textPrimary),
+                  ),
+                ],
+              ),
+            )
+          else
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) const SizedBox(height: 10),
+              _phoneQueueItem(rows[i]),
+            ],
+          const SizedBox(height: 4),
+          Align(alignment: Alignment.centerRight, child: _link('Open requests', _openRequests)),
+        ],
+      ),
+    );
+  }
+
+  Widget _phoneQueueItem(Map<String, dynamic> r) {
+    final process = r['process'] as String? ?? 'onboarding';
+    final status = r['status'] as String? ?? '';
+    final done = r['done_count'] as int? ?? 0;
+    final total = r['total_count'] as int? ?? 0;
+    final accent = switch (status) {
+      'overdue' => _critical,
+      'due_soon' => _warning,
+      _ => _good,
+    };
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: _openRequests,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: SelmsColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Urgency strip down the left edge (the pill on the right says it in words).
+                Container(width: 4, color: accent),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            EmployeeAvatar(
+                              apiBaseUrl: widget.apiBaseUrl,
+                              name: r['full_name'] as String? ?? '?',
+                              photoUrl: r['profile_image_url'] as String?,
+                              size: 34,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(r['full_name'] as String? ?? '',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 13.5, fontWeight: FontWeight.w600, color: SelmsColors.textPrimary)),
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      _processPill(process),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(r['work_location_type'] as String? ?? '',
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 11, color: SelmsColors.textMuted)),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                _statusPill(status),
+                                const SizedBox(height: 3),
+                                Text(_whenText(r['days_left'] as int?),
+                                    style: const TextStyle(fontSize: 10.5, color: SelmsColors.textMuted)),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 1),
+                              child: Icon(Icons.arrow_forward_rounded, size: 14, color: SelmsColors.textSecondary),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(r['next_task'] as String? ?? '—',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12.5, color: SelmsColors.textPrimary)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(child: _bar(total == 0 ? 0 : done / total, height: 6)),
+                            const SizedBox(width: 10),
+                            Text(
+                              total == 0
+                                  ? (process == 'onboarding' ? 'Nothing requested' : 'Nothing on record')
+                                  : '$done of $total ${process == 'onboarding' ? 'assigned' : 'received'}',
+                              style: const TextStyle(
+                                  fontSize: 11.5, fontWeight: FontWeight.w600, color: SelmsColors.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _queueCard(List<Map<String, dynamic>> all, {bool fill = false}) {
+    if (selmsOnPhone) return _phoneQueueCard(all);
     final rows = _filter == 'all' ? all : all.where((r) => r['process'] == _filter).toList();
     Widget chip(String key, String label, int count) {
       final active = _filter == key;

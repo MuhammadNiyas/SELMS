@@ -134,8 +134,23 @@ class _FlowItemsPanelState extends State<FlowItemsPanel> {
       case 'rejected':
         return ('Rejected', const Color(0xFFFAECE7), const Color(0xFF993C1D));
       default:
-        return (d['action'] == 'download' ? 'Sent' : 'Waiting for employee', const Color(0xFFF1EFE8), const Color(0xFF444441));
+        if (d['action'] == 'download') {
+          // Download only: whether the employee has opened it yet.
+          final opened = _dateText(d['downloaded_at'] as String?);
+          return opened != null
+              ? ('Opened $opened', SelmsColors.statusActiveBg, SelmsColors.statusActiveText)
+              : ('Not opened yet', const Color(0xFFF1EFE8), const Color(0xFF444441));
+        }
+        return ('Waiting for employee', const Color(0xFFF1EFE8), const Color(0xFF444441));
     }
+  }
+
+  /// "2026-11-25T08:00:00+00:00" -> 25/11/2026 (local time), or null.
+  String? _dateText(String? iso) {
+    final at = iso == null ? null : DateTime.tryParse(iso)?.toLocal();
+    if (at == null) return null;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(at.day)}/${two(at.month)}/${at.year}';
   }
 
   Widget _chip((String, Color, Color) c) => Container(

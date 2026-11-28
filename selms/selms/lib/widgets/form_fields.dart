@@ -10,9 +10,22 @@ import '../theme/selms_colors.dart';
 
 /// Shared list so Add/Edit/Review all offer the same options.
 const malaysianStates = [
-  'Johor', 'Kedah', 'Kelantan', 'Melaka', 'Negeri Sembilan', 'Pahang',
-  'Perak', 'Perlis', 'Pulau Pinang', 'Sabah', 'Sarawak', 'Selangor',
-  'Terengganu', 'W.P. Kuala Lumpur', 'W.P. Labuan', 'W.P. Putrajaya',
+  'Johor',
+  'Kedah',
+  'Kelantan',
+  'Melaka',
+  'Negeri Sembilan',
+  'Pahang',
+  'Perak',
+  'Perlis',
+  'Pulau Pinang',
+  'Sabah',
+  'Sarawak',
+  'Selangor',
+  'Terengganu',
+  'W.P. Kuala Lumpur',
+  'W.P. Labuan',
+  'W.P. Putrajaya',
 ];
 
 InputDecoration selmsFieldDecoration({String? hint}) {
@@ -67,7 +80,10 @@ class LabeledField extends StatelessWidget {
           controller: controller,
           keyboardType: keyboardType,
           maxLines: maxLines,
-          style: const TextStyle(fontSize: 12.5, color: SelmsColors.textPrimary),
+          style: const TextStyle(
+            fontSize: 12.5,
+            color: SelmsColors.textPrimary,
+          ),
           decoration: selmsFieldDecoration(hint: hint),
         ),
       ],
@@ -101,11 +117,17 @@ class LabeledCurrencyField extends StatelessWidget {
           controller: controller,
           keyboardType: TextInputType.number,
           inputFormatters: [_ThousandsSeparatorFormatter()],
-          style: const TextStyle(fontSize: 12.5, color: SelmsColors.textPrimary),
+          style: const TextStyle(
+            fontSize: 12.5,
+            color: SelmsColors.textPrimary,
+          ),
           decoration: selmsFieldDecoration().copyWith(
             prefixText: 'RM ',
             prefixStyle: const TextStyle(
-                fontSize: 12.5, fontWeight: FontWeight.w700, color: SelmsColors.textPrimary),
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: SelmsColors.textPrimary,
+            ),
           ),
         ),
       ],
@@ -130,7 +152,10 @@ String formatThousands(String digitsOnly) {
 
 class _ThousandsSeparatorFormatter extends TextInputFormatter {
   @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     final formatted = formatThousands(newValue.text);
     if (formatted.isEmpty) return const TextEditingValue(text: '');
     return TextEditingValue(
@@ -173,10 +198,19 @@ class UnderlineCurrencyField extends StatelessWidget {
             contentPadding: const EdgeInsets.symmetric(vertical: 8),
             prefixText: 'RM ',
             prefixStyle: const TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w700, color: SelmsColors.textPrimary),
-            border: const UnderlineInputBorder(borderSide: BorderSide(color: SelmsColors.textSecondary)),
-            enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: SelmsColors.textSecondary)),
-            focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: SelmsColors.ink, width: 1.5)),
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: SelmsColors.textPrimary,
+            ),
+            border: const UnderlineInputBorder(
+              borderSide: BorderSide(color: SelmsColors.textSecondary),
+            ),
+            enabledBorder: const UnderlineInputBorder(
+              borderSide: BorderSide(color: SelmsColors.textSecondary),
+            ),
+            focusedBorder: const UnderlineInputBorder(
+              borderSide: BorderSide(color: SelmsColors.ink, width: 1.5),
+            ),
           ),
         ),
       ],
@@ -210,9 +244,17 @@ class LabeledDropdown extends StatelessWidget {
         DropdownButtonFormField<String>(
           initialValue: value,
           isExpanded: true,
-          hint: const Text('Select', style: TextStyle(fontSize: 12.5, color: SelmsColors.textMuted)),
-          style: const TextStyle(fontSize: 12.5, color: SelmsColors.textPrimary),
-          items: options.map((o) => DropdownMenuItem(value: o, child: Text(o))).toList(),
+          hint: const Text(
+            'Select',
+            style: TextStyle(fontSize: 12.5, color: SelmsColors.textMuted),
+          ),
+          style: const TextStyle(
+            fontSize: 12.5,
+            color: SelmsColors.textPrimary,
+          ),
+          items: options
+              .map((o) => DropdownMenuItem(value: o, child: Text(o)))
+              .toList(),
           onChanged: onChanged,
           decoration: selmsFieldDecoration(),
         ),
@@ -266,10 +308,16 @@ class LabeledDateField extends StatelessWidget {
                   value == null ? 'dd/mm/yyyy' : _fmt(value!),
                   style: TextStyle(
                     fontSize: 12.5,
-                    color: value == null ? SelmsColors.textMuted : SelmsColors.textPrimary,
+                    color: value == null
+                        ? SelmsColors.textMuted
+                        : SelmsColors.textPrimary,
                   ),
                 ),
-                const Icon(Icons.calendar_today_outlined, size: 14, color: SelmsColors.textMuted),
+                const Icon(
+                  Icons.calendar_today_outlined,
+                  size: 14,
+                  color: SelmsColors.textMuted,
+                ),
               ],
             ),
           ),
@@ -290,12 +338,18 @@ class _FieldLabel extends StatelessWidget {
       text: TextSpan(
         text: label,
         style: const TextStyle(
-            fontSize: 12, fontWeight: FontWeight.w500, color: SelmsColors.textSecondary),
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: SelmsColors.textSecondary,
+        ),
         children: optional
             ? const [
                 TextSpan(
                   text: '  (optional)',
-                  style: TextStyle(fontWeight: FontWeight.w400, color: SelmsColors.textMuted),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w400,
+                    color: SelmsColors.textMuted,
+                  ),
                 ),
               ]
             : [],
@@ -334,16 +388,21 @@ class ProfilePhotoField extends StatelessWidget {
   /// Called with the cropped image bytes, or null when removed.
   final ValueChanged<Uint8List?> onChanged;
 
-  bool get _hasPhoto => imageBytes != null || (existingImageUrl != null && existingImageUrl!.isNotEmpty);
+  bool get _hasPhoto =>
+      imageBytes != null ||
+      (existingImageUrl != null && existingImageUrl!.isNotEmpty);
 
   Future<void> _pickAndAdjust(BuildContext context) async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 90);
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 90,
+    );
     if (picked == null) return;
     final rawBytes = await picked.readAsBytes();
     if (!context.mounted) return;
     final adjusted = await showDialog<Uint8List>(
       context: context,
-      builder: (_) => PhotoAdjustDialog(imageBytes: rawBytes),
+      builder: (_) => PhotoAdjustDialog(imageBytes: rawBytes, maxWidth: 320),
     );
     if (adjusted != null) onChanged(adjusted);
   }
@@ -352,10 +411,15 @@ class ProfilePhotoField extends StatelessWidget {
   /// it's the same as pressing "Upload photo" — no separate icon needed.
   void _onCircleTap(BuildContext context) {
     if (imageBytes != null) {
-      showDialog<void>(context: context, builder: (_) => PhotoViewDialog(imageBytes: imageBytes!));
+      showDialog<void>(
+        context: context,
+        builder: (_) => PhotoViewDialog(imageBytes: imageBytes!),
+      );
     } else if (existingImageUrl != null && existingImageUrl!.isNotEmpty) {
       showDialog<void>(
-          context: context, builder: (_) => PhotoViewDialog(networkImageUrl: existingImageUrl));
+        context: context,
+        builder: (_) => PhotoViewDialog(networkImageUrl: existingImageUrl),
+      );
     } else {
       _pickAndAdjust(context);
     }
@@ -363,14 +427,28 @@ class ProfilePhotoField extends StatelessWidget {
 
   Widget _circleContent() {
     if (imageBytes != null) {
-      return Image.memory(imageBytes!, fit: BoxFit.cover, width: 64, height: 64);
+      return Image.memory(
+        imageBytes!,
+        fit: BoxFit.cover,
+        width: 64,
+        height: 64,
+      );
     }
     if (existingImageUrl != null && existingImageUrl!.isNotEmpty) {
-      return Image.network(existingImageUrl!, fit: BoxFit.cover, width: 64, height: 64);
+      return Image.network(
+        existingImageUrl!,
+        fit: BoxFit.cover,
+        width: 64,
+        height: 64,
+      );
     }
     return Text(
       fallbackInitials.isEmpty ? '?' : fallbackInitials,
-      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: SelmsColors.ink),
+      style: const TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: SelmsColors.ink,
+      ),
     );
   }
 
@@ -382,7 +460,9 @@ class ProfilePhotoField extends StatelessWidget {
       context: context,
       backgroundColor: Colors.white,
       constraints: const BoxConstraints(maxWidth: 480),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -395,12 +475,21 @@ class ProfilePhotoField extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose a new photo', style: TextStyle(fontSize: 14)),
+              title: const Text(
+                'Choose a new photo',
+                style: TextStyle(fontSize: 14),
+              ),
               onTap: () => Navigator.of(ctx).pop('replace'),
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline, color: SelmsColors.rose),
-              title: const Text('Remove photo', style: TextStyle(fontSize: 14, color: SelmsColors.rose)),
+              leading: const Icon(
+                Icons.delete_outline,
+                color: SelmsColors.rose,
+              ),
+              title: const Text(
+                'Remove photo',
+                style: TextStyle(fontSize: 14, color: SelmsColors.rose),
+              ),
               onTap: () => Navigator.of(ctx).pop('remove'),
             ),
             const SizedBox(height: 8),
@@ -422,14 +511,36 @@ class ProfilePhotoField extends StatelessWidget {
   Widget _buildCompact(BuildContext context) {
     Widget content;
     if (imageBytes != null) {
-      content = Image.memory(imageBytes!, fit: BoxFit.cover, width: 92, height: 92);
+      content = Image.memory(
+        imageBytes!,
+        fit: BoxFit.cover,
+        width: 92,
+        height: 92,
+      );
     } else if (existingImageUrl != null && existingImageUrl!.isNotEmpty) {
-      content = Image.network(existingImageUrl!, fit: BoxFit.cover, width: 92, height: 92,
-          errorBuilder: (_, _, _) => Text(fallbackInitials,
-              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: SelmsColors.ink)));
+      content = Image.network(
+        existingImageUrl!,
+        fit: BoxFit.cover,
+        width: 92,
+        height: 92,
+        errorBuilder: (_, _, _) => Text(
+          fallbackInitials,
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w700,
+            color: SelmsColors.ink,
+          ),
+        ),
+      );
     } else {
-      content = Text(fallbackInitials.isEmpty ? '?' : fallbackInitials,
-          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: SelmsColors.ink));
+      content = Text(
+        fallbackInitials.isEmpty ? '?' : fallbackInitials,
+        style: const TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+          color: SelmsColors.ink,
+        ),
+      );
     }
     return Tooltip(
       message: _hasPhoto ? 'Change photo' : 'Add a photo',
@@ -450,7 +561,12 @@ class ProfilePhotoField extends StatelessWidget {
                   color: SelmsColors.accentBg,
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 3),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8)],
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 8,
+                    ),
+                  ],
                 ),
                 alignment: Alignment.center,
                 child: content,
@@ -466,7 +582,11 @@ class ProfilePhotoField extends StatelessWidget {
                     shape: BoxShape.circle,
                     border: Border.all(color: Colors.white, width: 2),
                   ),
-                  child: const Icon(Icons.photo_camera_outlined, size: 15, color: Colors.white),
+                  child: const Icon(
+                    Icons.photo_camera_outlined,
+                    size: 15,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ],
@@ -505,11 +625,17 @@ class ProfilePhotoField extends StatelessWidget {
               text: TextSpan(
                 text: 'Profile photo',
                 style: const TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w500, color: SelmsColors.textSecondary),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: SelmsColors.textSecondary,
+                ),
                 children: const [
                   TextSpan(
                     text: '  (optional)',
-                    style: TextStyle(fontWeight: FontWeight.w400, color: SelmsColors.textMuted),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w400,
+                      color: SelmsColors.textMuted,
+                    ),
                   ),
                 ],
               ),
@@ -519,27 +645,48 @@ class ProfilePhotoField extends StatelessWidget {
               children: [
                 OutlinedButton.icon(
                   onPressed: () => _pickAndAdjust(context),
-                  icon: const Icon(Icons.upload_outlined, size: 14, color: SelmsColors.ink),
-                  label: Text(_hasPhoto ? 'Replace photo' : 'Upload photo',
-                      style: const TextStyle(fontSize: 11.5, color: SelmsColors.ink)),
+                  icon: const Icon(
+                    Icons.upload_outlined,
+                    size: 14,
+                    color: SelmsColors.ink,
+                  ),
+                  label: Text(
+                    _hasPhoto ? 'Replace photo' : 'Upload photo',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: SelmsColors.ink,
+                    ),
+                  ),
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: SelmsColors.border),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                   ),
                 ),
                 if (_hasPhoto) ...[
                   const SizedBox(width: 8),
                   TextButton(
                     onPressed: () => onChanged(null),
-                    child: const Text('Remove',
-                        style: TextStyle(fontSize: 11.5, color: SelmsColors.rose)),
+                    child: const Text(
+                      'Remove',
+                      style: TextStyle(fontSize: 11.5, color: SelmsColors.rose),
+                    ),
                   ),
                 ],
               ],
             ),
             const SizedBox(height: 4),
-            Text(_hasPhoto ? 'JPG or PNG, up to 5MB. Tap the circle to view.' : 'JPG or PNG, up to 5MB.',
-                style: const TextStyle(fontSize: 10, color: SelmsColors.textMuted)),
+            Text(
+              _hasPhoto
+                  ? 'JPG or PNG, up to 5MB. Tap the circle to view.'
+                  : 'JPG or PNG, up to 5MB.',
+              style: const TextStyle(
+                fontSize: 10,
+                color: SelmsColors.textMuted,
+              ),
+            ),
           ],
         ),
       ],
@@ -562,33 +709,54 @@ class PhotoViewDialog extends StatelessWidget {
     return Dialog(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Profile photo',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 300),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Profile photo',
                 style: TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w600, color: SelmsColors.textPrimary)),
-            const SizedBox(height: 16),
-            ClipOval(
-              child: imageBytes != null
-                  ? Image.memory(imageBytes!, fit: BoxFit.cover, width: 180, height: 180)
-                  : Image.network(networkImageUrl!, fit: BoxFit.cover, width: 180, height: 180),
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: SelmsColors.border),
-                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: SelmsColors.textPrimary,
                 ),
-                child: const Text('Close', style: TextStyle(color: SelmsColors.textSecondary)),
               ),
-            ),
-          ],
+              const SizedBox(height: 16),
+              ClipOval(
+                child: imageBytes != null
+                    ? Image.memory(
+                        imageBytes!,
+                        fit: BoxFit.cover,
+                        width: 180,
+                        height: 180,
+                      )
+                    : Image.network(
+                        networkImageUrl!,
+                        fit: BoxFit.cover,
+                        width: 180,
+                        height: 180,
+                      ),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: SelmsColors.border),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                  ),
+                  child: const Text(
+                    'Close',
+                    style: TextStyle(color: SelmsColors.textSecondary),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -615,10 +783,15 @@ class SquarePhotoField extends StatelessWidget {
   final ValueChanged<Uint8List?> onChanged;
   final IconData icon;
 
-  bool get _hasPhoto => imageBytes != null || (existingImageUrl != null && existingImageUrl!.isNotEmpty);
+  bool get _hasPhoto =>
+      imageBytes != null ||
+      (existingImageUrl != null && existingImageUrl!.isNotEmpty);
 
   Future<void> _pickAndAdjust(BuildContext context) async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 90);
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 90,
+    );
     if (picked == null) return;
     final rawBytes = await picked.readAsBytes();
     if (!context.mounted) return;
@@ -631,10 +804,16 @@ class SquarePhotoField extends StatelessWidget {
 
   void _onBoxTap(BuildContext context) {
     if (imageBytes != null) {
-      showDialog<void>(context: context, builder: (_) => SquarePhotoViewDialog(imageBytes: imageBytes!));
+      showDialog<void>(
+        context: context,
+        builder: (_) => SquarePhotoViewDialog(imageBytes: imageBytes!),
+      );
     } else if (existingImageUrl != null && existingImageUrl!.isNotEmpty) {
       showDialog<void>(
-          context: context, builder: (_) => SquarePhotoViewDialog(networkImageUrl: existingImageUrl));
+        context: context,
+        builder: (_) =>
+            SquarePhotoViewDialog(networkImageUrl: existingImageUrl),
+      );
     } else {
       _pickAndAdjust(context);
     }
@@ -642,10 +821,20 @@ class SquarePhotoField extends StatelessWidget {
 
   Widget _boxContent() {
     if (imageBytes != null) {
-      return Image.memory(imageBytes!, fit: BoxFit.cover, width: 64, height: 64);
+      return Image.memory(
+        imageBytes!,
+        fit: BoxFit.cover,
+        width: 64,
+        height: 64,
+      );
     }
     if (existingImageUrl != null && existingImageUrl!.isNotEmpty) {
-      return Image.network(existingImageUrl!, fit: BoxFit.cover, width: 64, height: 64);
+      return Image.network(
+        existingImageUrl!,
+        fit: BoxFit.cover,
+        width: 64,
+        height: 64,
+      );
     }
     return Icon(icon, size: 24, color: SelmsColors.textMuted);
   }
@@ -665,7 +854,10 @@ class SquarePhotoField extends StatelessWidget {
               color: const Color(0xFFF9FAFB),
               borderRadius: BorderRadius.circular(10),
               border: !_hasPhoto
-                  ? Border.all(color: SelmsColors.border, style: BorderStyle.solid)
+                  ? Border.all(
+                      color: SelmsColors.border,
+                      style: BorderStyle.solid,
+                    )
                   : Border.all(color: SelmsColors.border),
             ),
             alignment: Alignment.center,
@@ -680,18 +872,31 @@ class SquarePhotoField extends StatelessWidget {
               RichText(
                 text: const TextSpan(
                   text: 'Equipment photo',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: SelmsColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: SelmsColors.textSecondary,
+                  ),
                   children: [
                     TextSpan(
-                        text: '  (optional)',
-                        style: TextStyle(fontWeight: FontWeight.w400, color: SelmsColors.textMuted)),
+                      text: '  (optional)',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w400,
+                        color: SelmsColors.textMuted,
+                      ),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                _hasPhoto ? 'Tap the box to view or replace' : 'QR code is generated automatically once saved',
-                style: const TextStyle(fontSize: 9, color: SelmsColors.textMuted),
+                _hasPhoto
+                    ? 'Tap the box to view or replace'
+                    : 'QR code is generated automatically once saved',
+                style: const TextStyle(
+                  fontSize: 9,
+                  color: SelmsColors.textMuted,
+                ),
               ),
               if (_hasPhoto) ...[
                 const SizedBox(height: 4),
@@ -699,13 +904,25 @@ class SquarePhotoField extends StatelessWidget {
                   children: [
                     InkWell(
                       onTap: () => _pickAndAdjust(context),
-                      child: const Text('Replace',
-                          style: TextStyle(fontSize: 10.5, color: SelmsColors.ink, fontWeight: FontWeight.w500)),
+                      child: const Text(
+                        'Replace',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: SelmsColors.ink,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     InkWell(
                       onTap: () => onChanged(null),
-                      child: const Text('Remove', style: TextStyle(fontSize: 10.5, color: SelmsColors.rose)),
+                      child: const Text(
+                        'Remove',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: SelmsColors.rose,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -721,7 +938,11 @@ class SquarePhotoField extends StatelessWidget {
 /// Read-only preview of a photo shown in a square, the same idea as
 /// PhotoViewDialog but without forcing it into a circle.
 class SquarePhotoViewDialog extends StatelessWidget {
-  const SquarePhotoViewDialog({super.key, this.imageBytes, this.networkImageUrl});
+  const SquarePhotoViewDialog({
+    super.key,
+    this.imageBytes,
+    this.networkImageUrl,
+  });
 
   final Uint8List? imageBytes;
   final String? networkImageUrl;
@@ -736,15 +957,30 @@ class SquarePhotoViewDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Equipment photo',
-                style: TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w600, color: SelmsColors.textPrimary)),
+            const Text(
+              'Equipment photo',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: SelmsColors.textPrimary,
+              ),
+            ),
             const SizedBox(height: 16),
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: imageBytes != null
-                  ? Image.memory(imageBytes!, fit: BoxFit.cover, width: 220, height: 220)
-                  : Image.network(networkImageUrl!, fit: BoxFit.cover, width: 220, height: 220),
+                  ? Image.memory(
+                      imageBytes!,
+                      fit: BoxFit.cover,
+                      width: 220,
+                      height: 220,
+                    )
+                  : Image.network(
+                      networkImageUrl!,
+                      fit: BoxFit.cover,
+                      width: 220,
+                      height: 220,
+                    ),
             ),
             const SizedBox(height: 18),
             SizedBox(
@@ -755,7 +991,10 @@ class SquarePhotoViewDialog extends StatelessWidget {
                   side: const BorderSide(color: SelmsColors.border),
                   padding: const EdgeInsets.symmetric(vertical: 11),
                 ),
-                child: const Text('Close', style: TextStyle(color: SelmsColors.textSecondary)),
+                child: const Text(
+                  'Close',
+                  style: TextStyle(color: SelmsColors.textSecondary),
+                ),
               ),
             ),
           ],
@@ -770,10 +1009,13 @@ class SquarePhotoViewDialog extends StatelessWidget {
 /// square straight to PNG bytes on confirm; the avatar circles elsewhere
 /// in the app clip that square into a circle when they display it.
 class PhotoAdjustDialog extends StatefulWidget {
-  const PhotoAdjustDialog({super.key, required this.imageBytes});
+  const PhotoAdjustDialog({super.key, required this.imageBytes, this.maxWidth});
 
   /// The raw, un-cropped bytes straight from the image picker.
   final Uint8List imageBytes;
+
+  /// Keeps the popup close around the photo (profile photos); null = as wide as the dialog allows.
+  final double? maxWidth;
 
   @override
   State<PhotoAdjustDialog> createState() => _PhotoAdjustDialogState();
@@ -813,7 +1055,8 @@ class _PhotoAdjustDialogState extends State<PhotoAdjustDialog> {
       // frame on the very last gesture update.
       await Future.delayed(const Duration(milliseconds: 16));
       final boundary =
-          _boundaryKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
+          _boundaryKey.currentContext!.findRenderObject()
+              as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 3);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       final bytes = byteData!.buffer.asUint8List();
@@ -828,44 +1071,50 @@ class _PhotoAdjustDialogState extends State<PhotoAdjustDialog> {
     return Dialog(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            const Text('Adjust photo',
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: widget.maxWidth ?? double.infinity,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const Text(
+                'Adjust photo',
                 style: TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w600, color: SelmsColors.textPrimary)),
-            const SizedBox(height: 4),
-            const Text('Drag to reposition, pinch or use the slider to zoom.',
-                style: TextStyle(fontSize: 11.5, color: SelmsColors.textMuted),
-                textAlign: TextAlign.center),
-            const SizedBox(height: 18),
-            // Square crop area — the final saved photo is square, and gets
-            // clipped into a circle wherever the app displays it as an avatar.
-            GestureDetector(
-              onScaleStart: _onScaleStart,
-              onScaleUpdate: _onScaleUpdate,
-              child: RepaintBoundary(
-                key: _boundaryKey,
-                child: ClipRect(
-                  child: Container(
-                    width: _canvasSize,
-                    height: _canvasSize,
-                    color: SelmsColors.fieldBg,
-                    child: Center(
-                      child: Transform.translate(
-                        offset: _offset,
-                        child: Transform.scale(
-                          scale: _scale,
-                          // BoxFit.contain — the whole photo is visible at
-                          // scale 1.0, nothing pre-cropped before editing.
-                          child: Image.memory(
-                            widget.imageBytes,
-                            fit: BoxFit.contain,
-                            width: _canvasSize,
-                            height: _canvasSize,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: SelmsColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 18),
+              // Square crop area — the final saved photo is square, and gets
+              // clipped into a circle wherever the app displays it as an avatar.
+              GestureDetector(
+                onScaleStart: _onScaleStart,
+                onScaleUpdate: _onScaleUpdate,
+                child: RepaintBoundary(
+                  key: _boundaryKey,
+                  child: ClipRect(
+                    child: Container(
+                      width: _canvasSize,
+                      height: _canvasSize,
+                      color: SelmsColors.fieldBg,
+                      child: Center(
+                        child: Transform.translate(
+                          offset: _offset,
+                          child: Transform.scale(
+                            scale: _scale,
+                            // BoxFit.contain — the whole photo is visible at
+                            // scale 1.0, nothing pre-cropped before editing.
+                            child: Image.memory(
+                              widget.imageBytes,
+                              fit: BoxFit.contain,
+                              width: _canvasSize,
+                              height: _canvasSize,
+                            ),
                           ),
                         ),
                       ),
@@ -873,54 +1122,80 @@ class _PhotoAdjustDialogState extends State<PhotoAdjustDialog> {
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                const Icon(Icons.zoom_out, size: 16, color: SelmsColors.textMuted),
-                Expanded(
-                  child: Slider(
-                    value: _scale,
-                    min: 1.0,
-                    max: 4.0,
-                    activeColor: SelmsColors.ink,
-                    onChanged: (v) => setState(() => _scale = v),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.zoom_out,
+                    size: 16,
+                    color: SelmsColors.textMuted,
                   ),
-                ),
-                const Icon(Icons.zoom_in, size: 16, color: SelmsColors.textMuted),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                OutlinedButton(
-                  onPressed: _rendering ? null : () => Navigator.of(context).pop(),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: SelmsColors.border),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                  Expanded(
+                    child: Slider(
+                      value: _scale,
+                      min: 1.0,
+                      max: 4.0,
+                      activeColor: SelmsColors.ink,
+                      onChanged: (v) => setState(() => _scale = v),
+                    ),
                   ),
-                  child: const Text('Cancel', style: TextStyle(color: SelmsColors.textSecondary)),
-                ),
-                const SizedBox(width: 10),
-                ElevatedButton(
-                  onPressed: _rendering ? null : _confirm,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: SelmsColors.ink,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                  const Icon(
+                    Icons.zoom_in,
+                    size: 16,
+                    color: SelmsColors.textMuted,
                   ),
-                  child: _rendering
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Text('Use photo', style: TextStyle(fontWeight: FontWeight.w500)),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton(
+                    onPressed: _rendering
+                        ? null
+                        : () => Navigator.of(context).pop(),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: SelmsColors.border),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 11,
+                      ),
+                    ),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(color: SelmsColors.textSecondary),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: _rendering ? null : _confirm,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: SelmsColors.ink,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 11,
+                      ),
+                    ),
+                    child: _rendering
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Use photo',
+                            style: TextStyle(fontWeight: FontWeight.w500),
+                          ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -939,11 +1214,19 @@ class SectionHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title,
-              style: const TextStyle(
-                  fontSize: 15, fontWeight: FontWeight.w600, color: SelmsColors.textPrimary)),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: SelmsColors.textPrimary,
+            ),
+          ),
           const SizedBox(height: 2),
-          Text(subtitle, style: const TextStyle(fontSize: 12, color: SelmsColors.textMuted)),
+          Text(
+            subtitle,
+            style: const TextStyle(fontSize: 12, color: SelmsColors.textMuted),
+          ),
         ],
       ),
     );
